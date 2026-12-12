@@ -83,9 +83,14 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
 2. ~~Audit device~~ **Resolvido em 2026-10-15** (ver seção abaixo).
 3. **Média:** policy `pki-operator` criada e testada em 2026-10-15 (emite em `pki_int/issue/particula-local` e `pki_int/issue/particula-server`, lê/lista/revoga certificados, lê config e `sys/audit`; nega escrita em config, policies e mounts). **Ainda não atribuída:** o `userpass` do usuário `cferreira` segue com a policy `admin` (`path "*"` com `sudo`), root-equivalente, com TTL de ~1h. Trocar para `pki-operator` no uso diário e deixar `admin` só para o root token do Vaultwarden.
 4. ~~Porta 8200 e TLS mínimo~~ **Resolvido em 2026-10-15** (ver seção "Roles de emissão e rede").
-5. **Baixa:** `openbao.hcl` está 644 (passar a 640); remover blocos de exemplo comentados; confirmar NTP no host `quark` (no LXC `NTP service: inactive`); sem `unattended-upgrades` e sem `auditd`.
+5. **Baixa:** sem `auditd`. Resolvido em 2026-12-12:
+   - `openbao.hcl` em 640 (`openbao:openbao`). Os blocos de exemplo comentados (listener HTTP e seal `awskms`) foram removidos. Aplicado com `systemctl reload openbao`, sem erro no journal.
+   - NTP: o host `quark` está com `NTP service: active` e relógio sincronizado. O LXC usa o relógio do host, então o `inactive` dentro do LXC é normal.
+   - `unattended-upgrades` instalado, só com as origens padrão do Debian (trixie e trixie-security). `/etc/apt/apt.conf.d/51unattended-upgrades-openbao` põe o pacote `openbao` na blacklist e mantém `Automatic-Reboot "false"`: restart sela o cofre, então o OpenBao só é atualizado à mão, com unseal planejado. `/etc/apt/apt.conf.d/20auto-upgrades` liga a rotina diária. Testado com `unattended-upgrade --dry-run -d`.
 6. **Baixa:** nenhuma CA tem name constraints para `particula.local`; backup off-site inexistente; unseal e emissão a partir do restore não testados.
 7. **Sem evidência (precisa de token):** parâmetros reais das roles (`max_ttl`, `key_usage`), policies, mounts e TTL do token atual.
+
+**Estado em 2026-12-12 (checagem só de leitura):** cofre selado e sem `~/.vault-token` no LXC 105. Não foi possível confirmar se o token root-equivalente (vencimento 2026-11-23, ver abaixo) foi rotacionado. Os itens 1, 3 e 7 dependem de unseal e de token.
 
 ## Root token e chaves de unseal
 
