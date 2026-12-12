@@ -129,7 +129,7 @@ Pendências da Fase 2:
 **Fase 3: produção em paralelo** — começada em 2026-12-12
 
 Ensaio do upgrade 2.6.2 → 2.7.3 (2026-12-12), feito:
-- vzdump novo do 105 com o cofre selado: `/mnt/backup/manual-openbao-pqc-2026-12-12/vzdump-lxc-105-2026_12_12-16_24_15.tar.zst` (+ `.sha256`). **É o ponto de rollback do upgrade de produção** enquanto a produção não mudar.
+- vzdump novo do 105 com o cofre selado: `/mnt/backup/manual-openbao-pqc-2026-12-12/vzdump-lxc-105-2026_12_12-16_24_15.tar.zst` (+ `.sha256`). Era o ponto de rollback do upgrade; **apagado em 2026-12-12** na Fase 5, depois de criada a hierarquia PQC.
 - Restaurado como CT 905 **sem rede** (`--delete net0` antes de iniciar), `.deb` 2.7.3 (sha256 `0800…b935`, igual ao índice assinado do repositório) instalado com `--force-confold`. Unseal e login `userpass` pelo usuário. Validado: 2.7.3 (Go 1.27.4), raft, HA ativo; 26 certificados em `pki_int`; role RSA intacta; emitir, revogar e `crl/rotate` OK, serial de teste na CRL; `raft snapshot save` OK; `generate-root` responde. Único aviso: eleição de líder do raft ao subir (normal com um nó). CT 905 destruído em seguida.
 - Lições:
   - O pacote **não reinicia** o serviço. Depois do upgrade, `systemctl restart openbao` (sela o cofre).
@@ -141,7 +141,7 @@ Ensaio do upgrade 2.6.2 → 2.7.3 (2026-12-12), feito:
 
 Roteiro da sessão de produção (usuário no terminal para as chaves Shamir):
 1. Upgrade com o cofre selado (pode ser feito antes da sessão): `apt-mark unhold openbao`; `apt-get update`; `apt-get install -o Dpkg::Options::=--force-confold openbao=2.7.3`; `apt-mark hold openbao`; conferir `openbao.hcl` igual; apagar `openbao.hcl.dpkg-dist`; `systemctl restart openbao`.
-   **Feito em 2026-12-12 20:36**: 2.7.3, raft, selado, `openbao.hcl` com o mesmo sha256, `.dpkg-dist` (pebbledb) apagado, `openbao` de volta em hold. Rollback: vzdump de 16:24 citado acima.
+   **Feito em 2026-12-12 20:36**: 2.7.3, raft, selado, `openbao.hcl` com o mesmo sha256, `.dpkg-dist` (pebbledb) apagado, `openbao` de volta em hold. Rollback: vzdump de 16:24 citado acima (apagado depois, na Fase 5).
 2. Unseal (2 chaves), login `userpass`. Conferir versão, contagem de certificados de `pki_int` e uma emissão de teste.
 3. `generate-root` (2 chaves) para o token de admin.
 4. Mounts, no padrão de nomes atual (`pki_root`/`pki_int`): `pki_pqc_root` (`max-lease-ttl=87600h`) e `pki_pqc_int` (`43800h`).
@@ -198,11 +198,13 @@ Calendário de renovação (cadeia → data):
 - Intermediária clássica 2031-03-11 · intermediária PQC 2031-12-11 · raiz clássica 2036-02-22 · raiz PQC 2036-12-09
 - Nos serviços com certificado duplo, renovar os dois pares na mesma sessão para alinhar as datas (próxima: phpIPAM em 2027-08).
 
+Limpeza (2026-12-12, autorizada pelo usuário): `/etc/openbao/migrate.hcl`, `/opt/openbao/data` (storage `file` antigo), `~/.gnupg` do `cferreira` no 105 (keyring vazio) e `/mnt/backup/manual-openbao-pqc-2026-12-12/` (369 MB). OpenBao conferido depois: ativo, selado, 2.7.3, raft.
+
 Rollback de cada mudança:
 - **Certificado duplo** (FreshRSS, phpIPAM): apagar as duas linhas do par ML-DSA no vhost e fazer reload. Detalhes nos docs de cada serviço.
 - **Raízes nos hosts Debian**: `rm /usr/local/share/ca-certificates/particula-{pqc-,}root-ca.crt` e `update-ca-certificates --fresh`. No Chrome do neutrino: `certutil -d sql:$HOME/.pki/nssdb -D -n "Particula PQC Root CA"`.
 - **Hierarquia PQC**: só os dois leafs ML-DSA dependem dela. Rollback = tirar os pares ML-DSA e revogar os dois leafs (`4a:08:…:b0:a0` e `48:67:…:6f`). Desabilitar os mounts `pki_pqc_*` apaga as chaves das CAs (irreversível); não fazer sem decisão explícita.
-- **OpenBao 2.7.3**: sem downgrade. O vzdump de 2026-12-12 16:24 é anterior à hierarquia PQC: restaurar perde os mounts PQC, a policy nova e as emissões e revogações feitas depois. Ponto de restauração atual: snapshot raft `raft-20261212T205236Z.snap` e o vzdump noturno de 2026-12-13 02:05 (primeiro com 2.7.3 e a hierarquia PQC).
+- **OpenBao 2.7.3**: sem downgrade. O vzdump manual de 2026-12-12 16:24 (anterior à hierarquia PQC) foi apagado. Restaurar qualquer backup anterior às 20:44 perde os mounts PQC, a policy nova e as emissões e revogações feitas depois. Ponto de restauração atual: snapshot raft `raft-20261212T205236Z.snap` e o vzdump noturno de 2026-12-13 02:05 (primeiro com 2.7.3 e a hierarquia PQC).
 
 ## Riscos
 
