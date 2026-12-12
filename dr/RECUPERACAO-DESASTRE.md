@@ -27,7 +27,7 @@ A ordem importa por dependência, não é arbitrária nem por VMID.
 2. **proton (LXC 116) e neutron (LXC 117)** — DNS **e DHCP** (`proton` é quem serve DHCP pra LAN, não o OPNsense — `neutron` é só DNS secundário, não assume DHCP se `proton` cair). Sem `proton`, nenhum dispositivo novo entrando na LAN recebe IP via DHCP (o dispositivo usado para administrar a restauração precisa de IP estático até aqui, ver Pré-requisitos); sem os dois, nenhum hostname `*.particula.local` resolve.
    - Restaurar os dois (`pct restore`), validar com `dig @203.0.113.10` e `dig @203.0.113.11`, confirmar DHCP respondendo (`proton`) antes de voltar a depender dele em vez do IP estático.
    - Se o `pct restore` falhar ou o backup estiver indisponível, reconstrução completa do zero (instalação, settings, zonas, DHCP) está documentada em [rede/dr-technitium-proton.md](../rede/dr-technitium-proton.md) e [rede/dr-technitium-neutron.md](../rede/dr-technitium-neutron.md).
-3. **Vaultwarden (LXC 110)** — antes do OpenBao. É onde estão as chaves de unseal (Shamir) e o root token da CA.
+3. **Vaultwarden (LXC 110)** — antes do OpenBao. É onde estão as chaves de unseal (Shamir). Não há root token guardado: tarefa de admin no OpenBao usa `generate-root` com as chaves (ver [seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)).
    - Restaurar (`pct restore`), desbloquear com a senha mestra do usuário — isso quebra a dependência circular (Vaultwarden não depende do OpenBao para abrir).
 4. **openbao (LXC 105)** — CA.
    - Restaurar (`pct restore`), desselar manualmente com 2 das 3 chaves Shamir recuperadas do Vaultwarden (passo anterior) — ver [seguranca/pki-ca-openbao.md](seguranca/pki-ca-openbao.md).

@@ -1,5 +1,7 @@
 # MariaDB Galera Cluster — node1/node2/node3.particula.local
 
+**Removido.** Em 2026-12-12 os CTs 120–122 não existem no `pct list` do `quark` e os IPs .31–.33 não respondem. Os certificados dos 3 nós foram revogados em 2026-10-15. A data exata da remoção não foi registrada. O resto deste arquivo é histórico.
+
 3 LXCs em quark (120/121/122), Debian 13, 2 cores/2048MB RAM/16G disco cada, criados em 2026-09-09. IPs estáticos 203.0.113.31/.32/.33, A record + PTR registrados via API do Technitium em proton (ver [../rede/dns-particula-local.md](../rede/dns-particula-local.md)). Acesso administrativo com hardening de SSH completo desde a criação.
 
 Motivo da escolha MariaDB (não MySQL Oracle): Galera Cluster (wsrep) não é suportado nativamente pelo MySQL Server — só por MariaDB (nativo nos repos Debian) ou Percona XtraDB Cluster (repo de terceiros). MariaDB 11.8.6 + `galera-4` já vêm nos repos oficiais do Debian 13.
