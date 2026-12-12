@@ -61,7 +61,7 @@ Uso em VM: `virt-install --network network=host-bridge,model=virtio`, ou no virt
 
 ## Acesso ao libvirt sem senha
 
-No openSUSE o `virt-manager` usa `qemu:///system` via polkit. A regra `/usr/share/polkit-1/rules.d/50-libvirt.rules` libera `org.libvirt.unix.manage` para o grupo `libvirt`. O usuário `cferreira` foi adicionado a esse grupo (`/usr/sbin/usermod -aG libvirt cferreira`). Vale só em sessão nova: logout/login, ou `sg libvirt -c "virsh -c qemu:///system ..."`.
+No openSUSE o `virt-manager` usa `qemu:///system` via polkit. A regra `/usr/share/polkit-1/rules.d/50-libvirt.rules` libera `org.libvirt.unix.manage` para o grupo `libvirt`. O usuário administrativo foi adicionado a esse grupo (`/usr/sbin/usermod -aG libvirt <usuário>`). Vale só em sessão nova: logout/login, ou `sg libvirt -c "virsh -c qemu:///system ..."`.
 
 Sem o grupo, o virt-manager falha com `no polkit agent available to authenticate action 'org.libvirt.unix.manage'`.
 
