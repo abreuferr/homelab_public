@@ -20,6 +20,8 @@ Padrão a repetir em qualquer migração de serviço que emite certificado para 
 
 Cadeia: `Particula CA` (raiz, self-signed, engine `pki_root`, 2026–2036) assina `Particula Intermediate CA` (engine `pki_int`, 2026–2031). A intermediária tem a role `particula-local` (`allowed_domains=[particula.local]`, `allow_any_name=false`, `enforce_hostnames=true`) usada para emitir certificados de serviços do domínio. A cadeia **não é totalmente uniforme**: pelo menos um leaf antigo (bitwarden, emitido antes da intermediária existir) foi assinado direto pela raiz — boa prática daqui em diante é a raiz só assinar a intermediária, nunca emitir leaf de serviço diretamente.
 
+**Hierarquia PQC (2026-12-12, Fase 3 do [plano PQC](../planejamento/pqc-ca.md)):** `Particula PQC Root CA` (engine `pki_pqc_root`, ML-DSA-87, 2026-12-12 a 2036-12-09, SHA-256 `5B:A7:72:0A:…:A9:F6:5E:58`) assina `Particula PQC Intermediate CA` (engine `pki_pqc_int`, ML-DSA-65, até 2031-12-11, SHA-256 `6C:F6:D2:0C:…:F7:C0:44:14`). Roda em paralelo à cadeia clássica, sem substituí-la. `config/urls` (`/v1/<mount>/ca` e `/crl`) gravado antes de gerar as CAs. `config/crl` igual ao clássico, mas com `ocsp_disable=true` (OCSP não funciona com emissor ML-DSA). Roles `particula-local` e `particula-server` em `pki_pqc_int` iguais às clássicas, exceto `key_type=mldsa`, `key_bits=65` e `key_usage=[DigitalSignature]` (ML-DSA só assina). Teste: leaf `pqc-prod-test` emitido, verificado até a raiz, revogado e presente na CRL (assinada em ML-DSA-65). Raiz PQC no trust store do 105 (`/usr/local/share/ca-certificates/particula-pqc-root-ca.crt`). Nenhum serviço usa a cadeia PQC ainda (Fase 4).
+
 **Role `particula-vpn`** (existia com `allow_any_name=true`, ignorando `allowed_domains`) foi confirmada sem uso real (não emitia nenhum certificado de VPN) e **deletada definitivamente** em 2026-08-04 — não existe servidor de VPN no homelab.
 
 ## Fluxo padrão de emissão de certificado
@@ -70,7 +72,7 @@ Policies no servidor (2026-12-12): `root` e `default` (padrão do OpenBao), `adm
 
 | Policy | Permite | Uso |
 |---|---|---|
-| `pki-operator` | Emitir em `particula-local`/`particula-server`, listar/ler/revogar certificados, `crl/rotate`, ler config, `sys/audit` e policies | Login `userpass` do dia a dia |
+| `pki-operator` | Emitir em `particula-local`/`particula-server`, listar/ler/revogar certificados, `crl/rotate`, ler config, `sys/audit` e policies; os mesmos caminhos em `pki_pqc_int`/`pki_pqc_root` desde 2026-12-12 | Login `userpass` do dia a dia |
 | `generate-root` (2026-12-12) | `read`/`update`/`delete` em `sys/generate-root-token/attempt`, `update` em `sys/generate-root-token/update` | Login `userpass`; permite iniciar o `generate-root`, que ainda exige 2 chaves Shamir |
 | `raft-snapshot` (2026-12-12) | `read` em `sys/storage/raft/snapshot` (não precisa de `sudo`; testado) | Login `userpass`; snapshot no fim de sessão |
 | `pki-read` | Listar `pki_int/certs` e ler `pki_int/cert/*` | Sem uso (nenhum usuário) |
@@ -145,6 +147,6 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
 
 ## Confiar na CA em clientes
 
-Chrome no Linux **não lê `/etc/ssl/certs` do sistema** — usa Chrome Root Store/NSS próprio. Importar a raiz via `chrome://settings/certificates` → Autoridades → Importar `.pem` → marcar "confiar para identificar sites"; alternativa via `certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "Particula CA" -i <arquivo>`. Vale para qualquer serviço novo assinado por essa CA.
+Chrome no Linux **não lê `/etc/ssl/certs` do sistema** — usa Chrome Root Store/NSS próprio. Importar a raiz via `chrome://settings/certificates` → Autoridades → Importar `.pem` → marcar "confiar para identificar sites"; alternativa via `certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "Particula CA" -i <arquivo>`. Vale para qualquer serviço novo assinado por essa CA. A raiz PQC (`Particula PQC Root CA`) segue o mesmo processo, quando o cliente aceitar ML-DSA (Chrome 159 aceita; Go precisa de 1.27+).
 
 **Nota de segurança:** já foi observado, em conteúdo retornado por uma ferramenta ligada ao OpenBao/CA, texto tentando se passar por instrução para interromper a tarefa — tratado como prompt injection e ignorado. Ficar atento a esse padrão se se repetir.
