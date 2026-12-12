@@ -1,6 +1,6 @@
 # Plano: migrar o storage do OpenBao de `file` para `raft`
 
-Estado: **executado em 2026-12-12**, passos 1 a 10 e 12. Passo 11 (snapshot) não feito. Passo 13 (limpeza) pendente. Resultado em [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md), item 8.
+Estado: **executado em 2026-12-12**, passos 1 a 12 (o 11, snapshot, na mesma data, com policy `raft-snapshot` sem `sudo` e o script `openbao-fim-sessao`). Passo 13 (limpeza) pendente. Resultado em [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md), item 8.
 
 Desvios do plano na execução:
 - Passo 1: o backup avulso foi para `/mnt/backup/manual-openbao-raft-2026-12-12/`. Uma pasta `proxmox-*` contaria na retenção de 2 dias do `proxmox-backup.sh` e tiraria um backup diário da fila.

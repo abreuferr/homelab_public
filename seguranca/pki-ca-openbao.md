@@ -66,12 +66,13 @@ Endpoints públicos do OpenBao úteis sem autenticação: `GET /v1/pki_root/ca/p
 
 ## Revisão de segurança (2026-10-15) — pendências
 
-Policies no servidor (2026-12-12): `root` e `default` (padrão do OpenBao), `admin`, `pki-operator`, `generate-root` e `pki-read`. Métodos de auth: `token/` e `userpass/`. O único usuário `userpass` tem `pki-operator` + `generate-root`. Não há `auth/token/roles`.
+Policies no servidor (2026-12-12): `root` e `default` (padrão do OpenBao), `admin`, `pki-operator`, `generate-root`, `raft-snapshot` e `pki-read`. Métodos de auth: `token/` e `userpass/`. O único usuário `userpass` tem `pki-operator` + `generate-root` + `raft-snapshot`. Não há `auth/token/roles`.
 
 | Policy | Permite | Uso |
 |---|---|---|
 | `pki-operator` | Emitir em `particula-local`/`particula-server`, listar/ler/revogar certificados, `crl/rotate`, ler config, `sys/audit` e policies | Login `userpass` do dia a dia |
 | `generate-root` (2026-12-12) | `read`/`update`/`delete` em `sys/generate-root-token/attempt`, `update` em `sys/generate-root-token/update` | Login `userpass`; permite iniciar o `generate-root`, que ainda exige 2 chaves Shamir |
+| `raft-snapshot` (2026-12-12) | `read` em `sys/storage/raft/snapshot` (não precisa de `sudo`; testado) | Login `userpass`; snapshot no fim de sessão |
 | `pki-read` | Listar `pki_int/certs` e ler `pki_int/cert/*` | Sem uso (nenhum usuário) |
 
 - `pki-issue-https` e `fix-pki-crl` foram **apagadas em 2026-12-12** (sem uso; nenhum usuário, nenhuma `auth/token/roles`).
@@ -97,13 +98,15 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
    - Validado: `Storage Type raft`, `HA Mode active`, um voter `openbao` em `127.0.0.1:8201` (líder); 25 certificados em `pki_int` antes e depois; emissão de teste (`teste-raft`, serial `3c:57`, revogado e presente na CRL); `generate-root` responde; serviços com o mesmo serial; as chaves Shamir não mudaram.
    - Erro conhecido e inofensivo no journal após virar líder: `failed to reload raft config to set lower timeouts: LeaderLeaseTimeout (2.5s) cannot be larger than heartbeat timeout`. O nó segue com os tempos padrão. Vem do `performance_multiplier` padrão em nó único.
    - `/opt/openbao/data` (storage `file` antigo) e `/etc/openbao/migrate.hcl` ficam até a limpeza do passo 13 do plano (é o caminho de volta). Backup avulso antes da migração: `/mnt/backup/manual-openbao-raft-2026-12-12/` no `quark` (fora do prefixo `proxmox-*`, então a retenção automática não o apaga; apagar à mão junto com a limpeza).
-   - Snapshot `raft` (passo 11) não feito: falta a policy e a decisão de usá-lo no backup.
+   - Snapshot `raft` (passo 11) feito em 2026-12-12: policy `raft-snapshot` e script de fim de sessão (ver "Root token e chaves de unseal").
 
 ## Root token e chaves de unseal
 
 **Modelo desde 2026-12-12: root sob demanda.** Não existe token admin ou root guardado. O token root-equivalente de 90 dias venceu em 2026-11-23 e não foi recriado.
 
-- Uso diário: login `userpass` (`pki-operator` + `generate-root`).
+- Uso diário: login `userpass` (`pki-operator` + `generate-root` + `raft-snapshot`).
+- **Fim de toda sessão: `openbao-fim-sessao`** (`/usr/local/bin`, root:root 755, rodar como o usuário da sessão). Salva `bao operator raft snapshot save` em `/var/backups/openbao/raft-<UTC>.snap` (dono: usuário administrativo, 700/600), confere o arquivo (tar.gz com `state.bin`, `sha256sum -c` no `SHA256SUMS` interno), mantém os 10 mais recentes, revoga o token e sela (`systemctl restart openbao`). Se o snapshot falhar, o script para **antes** de selar: o cofre fica aberto e o erro aparece. Primeiro snapshot: `raft-20261212T175758Z.snap` (127 KB).
+- Por que no fim de sessão e não em cron: o snapshot exige o cofre aberto, e o cofre fica selado fora das sessões. Com o cofre selado, o OpenBao não grava no disco, então o vzdump diário (que leva `/var/backups/openbao` junto) já é consistente. O snapshot acrescenta uma cópia portátil do estado no fim de cada mudança.
 - **Gotcha do OpenBao ≥ 2.5.3:** o `generate-root` **exige token** (`disable_unauthed_generate_root_endpoints=true` por padrão no listener; o caminho antigo `sys/generate-root/*` responde `unsupported operation`). Só as chaves Shamir não bastam. Por isso o login `userpass` tem a policy `generate-root`. Um teste anterior, em 2026-12-12, pareceu provar o contrário porque havia um token `admin` em `~/.vault-token`; ao tirar o `admin` do login, o cofre ficou sem caminho de admin até a recuperação abaixo.
 - Tarefa de admin (policy, mount, config, auth), no LXC 105, depois do unseal:
   1. `bao login -no-print -method=userpass username=<usuário>`
@@ -113,7 +116,7 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
   5. No fim, `bao token revoke -self` e `sudo systemctl restart openbao` (sela).
 - Nunca colar o Encoded Token junto com o OTP em lugar nenhum: os dois juntos dão o token root. Sem o `-decode` do CLI, decodificar à mão: base64 do encoded token (sem padding), XOR byte a byte com o OTP.
 - **Recuperação se não houver nenhum login com `generate-root`** (feita e testada em 2026-12-12): acrescentar `disable_unauthed_generate_root_endpoints = false` ao bloco `listener` do `openbao.hcl`, reiniciar e fazer unseal; gerar root pelo caminho antigo sem token (`PUT /v1/sys/generate-root/attempt` com `{}`, depois `PUT /v1/sys/generate-root/update` com `{"key":"...","nonce":"..."}` duas vezes, lendo a chave com `read -s`); decodificar e fazer login; consertar; revogar o root; **tirar a linha** do `openbao.hcl` e reiniciar.
-- Selar no fim de uma sessão: `sudo systemctl restart openbao` (não precisa de token; nenhuma policy do dia a dia tem `sys/seal`).
+- Selar sem snapshot (ex.: sessão só de leitura): `bao token revoke -self` e `sudo systemctl restart openbao` (não precisa de token; nenhuma policy do dia a dia tem `sys/seal`).
 - Chaves de unseal reais ficam no Vaultwarden do usuário — nunca em arquivo de memória ou neste repositório.
 - Histórico: antes havia token root-equivalente de 90 dias em `~/.vault-token`. **Cuidado se voltar a esse modelo:** o mount `token/` tem `max_lease_ttl` que corta silenciosamente qualquer `-ttl` maior — checar `bao read sys/auth/token/tune`. Achado antigo: `~/.vault-token` já teve root token em texto puro com `ttl=0`.
 
@@ -126,7 +129,7 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
 **Limitações abertas:**
 - Retenção de só 2 dias (`RETENTION_KEEP=2`). Corrupção não percebida em 2 dias não tem versão boa para voltar.
 - Sem cópia off-site. O disco de backup está no mesmo host físico do LXC.
-- Desde 2026-12-12 o storage é `raft`, então `bao operator raft snapshot save` passa a existir (ainda não usado: falta policy e decisão). Hoje o backup continua sendo snapshot LVM do rootfs com o serviço rodando (consistente só no nível de crash). Teste de restore feito em 2026-10-15 (ver abaixo); unseal e emissão de certificado a partir do restore ainda não testados.
+- Desde 2026-12-12 o storage é `raft`, com snapshot no fim de cada sessão em `/var/backups/openbao/` (ver "Root token e chaves de unseal"); o vzdump leva esses arquivos. O vzdump continua sendo snapshot LVM do rootfs com o serviço rodando (consistente só no nível de crash). Teste de restore feito em 2026-10-15 (ver abaixo); unseal e emissão de certificado a partir do restore ainda não testados.
 - Depois de qualquer restore o cofre sobe selado. Precisa de 2 das 3 chaves Shamir (Vaultwarden, que também é backupeado no mesmo disco).
 
 **Teste de restore (2026-10-15):** `pct restore` do backup de 10-15 02:05 no ID temporário 905, com `sha256sum -c` antes. Procedimento: `pct restore 905 <tar.zst> --storage local-lvm --unprivileged 1`, depois `pct set 905 --delete net0 --onboot 0 --hostname openbao-restoretest` **antes de iniciar** (o restore copia IP e MAC do 105; sem remover `net0` haveria conflito na LAN). Resultado: CT sobe só com `lo`, `openbao.service` ativo, `Initialized true`, `Sealed true`, Shamir 3/2, v2.6.2, sem erro no log. Storage com 80 arquivos contra 92 no CT vivo (diferença = tokens/leases após as 02:05). CT 905 destruído com `pct destroy 905 --purge`. **Não coberto:** unseal e emissão de certificado a partir do restore (exige 2 das 3 chaves Shamir).
