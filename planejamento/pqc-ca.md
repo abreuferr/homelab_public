@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **proposta, nada executado** (2026-12-12). Fase 0 parcialmente coberta pelo que já está documentado.
+Estado: **proposta, nada executado** (2026-12-12). Fase 0 parcialmente coberta pelo que já está documentado. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -19,12 +19,26 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 - CRL com `auto_rebuild=true`. OCSP não é usado.
 - Pelo menos um leaf antigo (bitwarden) foi assinado direto pela raiz.
 
-**A conferir** (vindo de pesquisa externa, não verificado nas release notes):
-- OpenBao 2.7: ML-DSA (FIPS 204) no PKI para CA, CSR e leaf; padrão ML-DSA-44.
-- OpenBao 2.7: Transit com `mldsa-44/65/87`; listener com `tls_key_exchange_preferences` (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM1024).
-- OCSP da biblioteca Go sem ML-DSA. Sem impacto aqui (só CRL), mas a CRL assinada com ML-DSA tem de ser validada pelos clientes.
-- Sem SLH-DSA nem certificado híbrido/composto. Caminho: ML-DSA puro, hierarquia separada.
-- Outras breaking changes da 2.7: PKI rejeita FQDN com ponto final. Conferir a lista completa antes do upgrade.
+**OpenBao 2.7**, conferido em 2026-12-12 no `CHANGELOG.md` e nas docs da tag `v2.7.3` (versão estável mais nova, 2026-11-19; 2.7.0 saiu em 2026-09-23):
+- PKI: ML-DSA (FIPS 204) em todas as ações de CA, CSR e leaf. `key_type=mldsa`, `key_bits` = 44 (padrão), 65 ou 87.
+- `signature_bits` é ignorado em emissor ML-DSA.
+- OCSP: o Go não assina resposta OCSP com ML-DSA. O responder dá erro interno com emissor ML-DSA. Sem impacto aqui (só CRL), mas os clientes têm de validar uma CRL assinada com ML-DSA.
+- Transit: chaves `mldsa-44`, `mldsa-65`, `mldsa-87` (gerar, importar, exportar; assinatura ML-DSA pura).
+- Listener: `tls_key_exchange_preferences` com `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768`, `MLKEM1024`. O listener aceita certificado ML-DSA. Conexões de saída também aceitam ML-KEM e certificado ML-DSA.
+- Sem menção a SLH-DSA nem a certificado híbrido/composto. Caminho: ML-DSA puro, hierarquia separada.
+- Também novo: `tls_auto_reload` no listener (recarrega certificado sem SIGHUP).
+
+**Breaking changes 2.6 → 2.7 e efeito aqui:**
+- Storage `file` removido. Já resolvido (raft).
+- Seals de auto-unseal e HSM viram plugin. Sem efeito (Shamir manual).
+- Kerberos, LDAP, RADIUS e LDAP secrets saem do binário. Sem efeito (só `userpass` e `token`).
+- `plugin_auto_register` passa a `true` por padrão. Conferir se o `openbao.hcl` tem bloco `plugin` (a doc atual não cita nenhum).
+- PKI recusa FQDN com ponto final. Conferir que nenhum script de emissão usa `host.particula.local.`.
+- 2.7.1: o config padrão do pacote Linux passa a usar `pebbledb`. No upgrade do `.deb`, se o dpkg perguntar sobre `/etc/openbao/openbao.hcl`, **manter a versão local** (senão o OpenBao sobe num storage vazio).
+- 2.7.3: alias de entity/group passa a ser case-sensitive por padrão, só em mounts de auth **novos**. Sem efeito nos atuais.
+- `file` em `bao operator migrate` será removido na 2.8.
+
+**A conferir** (vindo de pesquisa externa, não verificado):
 - Debian 13: OpenSSL 3.5 (ML-KEM híbrido preferido no TLS 1.3; X.509 com ML-DSA, RFC 9881), MariaDB 11.8, nginx 1.26.
 - Suporte a certificado ML-DSA ainda desconhecido em: MariaDB Galera, `pveproxy`, Vaultwarden, phpIPAM, FreshRSS, Macs.
 
@@ -65,4 +79,5 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 
 - Clientes sem ML-DSA (Go antigo, navegadores, agentes). A Fase 2 mapeia.
 - Certificados e CRLs maiores. Medir no Galera.
-- Upgrade 2.6.2 → 2.7 com breaking changes. Ler as release notes antes; snapshot raft + vzdump antes do upgrade.
+- Upgrade 2.6.2 → 2.7.3: breaking changes conferidas acima. Snapshot raft + vzdump antes do upgrade.
+- `tls_key_exchange_preferences` com só valores PQC recusa clientes sem ML-KEM. Incluir um grupo clássico na lista ou testar todos os clientes antes.
