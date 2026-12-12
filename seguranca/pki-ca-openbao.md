@@ -83,7 +83,8 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
 2. ~~Audit device~~ **Resolvido em 2026-10-15** (ver seção abaixo).
 3. **Média:** policy `pki-operator` criada e testada em 2026-10-15 (emite em `pki_int/issue/particula-local` e `pki_int/issue/particula-server`, lê/lista/revoga certificados, lê config e `sys/audit`; nega escrita em config, policies e mounts). **Ainda não atribuída:** o `userpass` do usuário `cferreira` segue com a policy `admin` (`path "*"` com `sudo`), root-equivalente, com TTL de ~1h. Trocar para `pki-operator` no uso diário e deixar `admin` só para o root token do Vaultwarden.
 4. ~~Porta 8200 e TLS mínimo~~ **Resolvido em 2026-10-15** (ver seção "Roles de emissão e rede").
-5. **Baixa:** sem `auditd`. Resolvido em 2026-12-12:
+5. ~~Baixa: hcl, NTP, unattended-upgrades, auditd~~ **Resolvido em 2026-12-12:**
+   - `auditd` **não é viável** no LXC 105 e o item foi encerrado. O CT não tem privilégio (`unprivileged: 1`), e o subsistema de audit do kernel pertence só ao host. Testado: o `auditctl` respondeu `The audit system is disabled`, o `audit-rules.service` falhou e o `auditd.service` não subiu. O pacote foi removido com `purge`, sem sobras. Tornar o CT privilegiado pioraria o isolamento da CA e exigiria restart (o cofre sela). O `auditd` no host `quark` foi descartado porque a mudança afetaria o Proxmox inteiro. As ações no OpenBao já ficam registradas pelo audit device, que envia ao syslog central.
    - `openbao.hcl` em 640 (`openbao:openbao`). Os blocos de exemplo comentados (listener HTTP e seal `awskms`) foram removidos. Aplicado com `systemctl reload openbao`, sem erro no journal.
    - NTP: o host `quark` está com `NTP service: active` e relógio sincronizado. O LXC usa o relógio do host, então o `inactive` dentro do LXC é normal.
    - `unattended-upgrades` instalado, só com as origens padrão do Debian (trixie e trixie-security). `/etc/apt/apt.conf.d/51unattended-upgrades-openbao` põe o pacote `openbao` na blacklist e mantém `Automatic-Reboot "false"`: restart sela o cofre, então o OpenBao só é atualizado à mão, com unseal planejado. `/etc/apt/apt.conf.d/20auto-upgrades` liga a rotina diária. Testado com `unattended-upgrade --dry-run -d`.
@@ -116,6 +117,8 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
 **Sobras da migração (removidas em 2026-10-15):** `/opt/openbao/data.pre-migration-20260825/` e `tls/tls.{crt,key}.bak.selfsigned` foram apagados (`shred -u` + `rm`). `shred` não garante limpeza em LVM thin; as cópias nos backups vzdump de 10-14 e 10-15 saem na rotação de 2 dias (backup de 10-17). Serviço seguiu ativo e desselado.
 
 **Permissão (corrigida em 2026-10-15):** `/etc/openbao/openbao.env` está vazio e agora tem modo 600 (`openbao:openbao`). Era 644.
+
+**Protection (ligado em 2026-12-12):** `pct set 105 --protection 1` no `quark`. O Proxmox recusa `pct destroy` e a remoção de discos do CT 105 até alguém desligar a opção. A mudança não exige restart e não selou o cofre. **Antes de qualquer reconstrução ou `pct restore` sobre o ID 105:** rodar `pct set 105 --protection 0`.
 
 **CLI sem `BAO_ADDR`:** em SSH não interativo o `/etc/profile.d/bao-addr.sh` não carrega. `bao status` falha por SAN (`127.0.0.1`). Usar `BAO_ADDR=https://203.0.113.15:8200`.
 
