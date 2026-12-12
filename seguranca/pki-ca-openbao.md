@@ -147,6 +147,6 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
 
 ## Confiar na CA em clientes
 
-Chrome no Linux **não lê `/etc/ssl/certs` do sistema** — usa Chrome Root Store/NSS próprio. Importar a raiz via `chrome://settings/certificates` → Autoridades → Importar `.pem` → marcar "confiar para identificar sites"; alternativa via `certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "Particula CA" -i <arquivo>`. Vale para qualquer serviço novo assinado por essa CA. A raiz PQC (`Particula PQC Root CA`) segue o mesmo processo, quando o cliente aceitar ML-DSA (Chrome 159 aceita; Go precisa de 1.27+).
+Chrome no Linux **não lê `/etc/ssl/certs` do sistema** — usa Chrome Root Store/NSS próprio. Importar a raiz via `chrome://settings/certificates` → Autoridades → Importar `.pem` → marcar "confiar para identificar sites"; alternativa via `certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "Particula CA" -i <arquivo>`. Vale para qualquer serviço novo assinado por essa CA. A raiz PQC (`Particula PQC Root CA`) segue o mesmo processo (no NSS do Chrome do neutrino desde 2026-12-12, nome `Particula PQC Root CA`), quando o cliente aceitar ML-DSA (Chrome 159 aceita; Go precisa de 1.27+).
 
 **Nota de segurança:** já foi observado, em conteúdo retornado por uma ferramenta ligada ao OpenBao/CA, texto tentando se passar por instrução para interromper a tarefa — tratado como prompt injection e ignorado. Ficar atento a esse padrão se se repetir.
