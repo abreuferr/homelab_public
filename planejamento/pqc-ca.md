@@ -11,7 +11,7 @@ Estado: **proposta, nada executado** (2026-12-12). Fase 0 parcialmente coberta p
 ## Fatos (2026-12-12)
 
 Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)):
-- OpenBao 2.6.2 (`.deb` oficial), LXC 105, Debian 13. Config em `/etc/openbao/openbao.hcl`.
+- OpenBao 2.6.2 (`.deb` oficial; repositório apt `pkgs.openbao.org` adicionado em 2026-12-12, candidato 2.7.3), LXC 105, Debian 13. Config em `/etc/openbao/openbao.hcl`.
 - Storage `raft` desde 2026-12-12. A remoção do storage `file` na 2.7 já não afeta.
 - Cadeia: `Particula CA` (`pki_root`, 2026–2036) → `Particula Intermediate CA` (`pki_int`, 2026–2031).
 - Roles `particula-local` e `particula-server`: RSA 2048, `max_ttl=8760h`.
@@ -34,7 +34,7 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 - Kerberos, LDAP, RADIUS e LDAP secrets saem do binário. Sem efeito (só `userpass` e `token`).
 - `plugin_auto_register` passa a `true` por padrão. Sem efeito: o `openbao.hcl` não tem bloco `plugin` nem `plugin_directory` (conferido em 2026-12-12).
 - PKI recusa FQDN com ponto final. Sem efeito: no repositório, nome com ponto final só aparece em arquivo de zona DNS, nunca em emissão (conferido em 2026-12-12).
-- 2.7.1: o config padrão do pacote Linux passa a usar `pebbledb`. `/etc/openbao/openbao.hcl` é conffile do pacote e foi alterado localmente, então o dpkg vai perguntar no upgrade. **Manter a versão local**. O OpenBao não vem de repositório apt (só `.deb` avulso do GitHub; o LXC tem só as fontes do Debian), então o upgrade é baixar o `.deb`, conferir o checksum e rodar `dpkg -i --force-confold openbao_2.7.3_linux_amd64.deb`. Senão o OpenBao sobe num storage vazio.
+- 2.7.1: o config padrão do pacote Linux passa a usar `pebbledb`. `/etc/openbao/openbao.hcl` é conffile do pacote e foi alterado localmente, então o dpkg vai perguntar no upgrade. **Manter a versão local**. Upgrade pelo repositório apt do OpenBao: `apt-get install -o Dpkg::Options::=--force-confold openbao`. Senão o OpenBao sobe num storage vazio.
 - 2.7.3: alias de entity/group passa a ser case-sensitive por padrão, só em mounts de auth **novos**. Sem efeito nos atuais.
 - `file` em `bao operator migrate` será removido na 2.8.
 
