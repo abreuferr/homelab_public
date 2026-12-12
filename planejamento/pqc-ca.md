@@ -114,6 +114,7 @@ Resultados:
 | **Technitium 15.6.2 / .NET 10.0.16** (script oficial, mesmas versões da produção) | **OK.** Painel em 53443 serve o leaf ML-DSA-65 a partir de PFX (`openssl pkcs12 -export`, padrão do OpenSSL 3.5). TLS 1.3, `X25519MLKEM768`, `mldsa65`. Cliente sem ML-DSA falha. Aceita um certificado só |
 | **pveproxy** (emulação: Perl 5.40 + Net::SSLeay 1.94 + AnyEvent 7.170, as mesmas chamadas de `PVE::Certificate` e `PVE::APIServer::AnyEvent` do PVE 9.3.1) | **OK no TLS.** `check_private_key` passa e o servidor `AnyEvent::TLS` serve ML-DSA-65 (TLS 1.3, `X25519MLKEM768`). Porém `get_certificate_info` dá `public-key-type` vazio (`EVP_PKEY_id = -1`: ML-DSA só existe no provider do OpenSSL 3.5, sem NID legado). A tela de certificados do Proxmox deve mostrar o tipo em branco. Aceita um certificado só (`pveproxy-ssl.pem`) |
 | **pveproxy real** (quark, PVE 9.3.1, 2026-12-12, poucos minutos) | **OK.** `pvenode cert set` (mesmo caminho da tela) aceita o leaf ML-DSA-65 da CA de laboratório. Servido com TLS 1.3, `X25519MLKEM768`, `mldsa65`; handshake ~17 KB; painel 200, API sem auth 401. Cliente clássico e TLS 1.2 falham. `pvenode cert info` mostra `public-key-type` vazio, bits 15616. Rollback com `pvenode cert set` do backup: arquivos idênticos (sha256), serial `0764…FAC8` de volta, `Verify return code: 0`. O `--restart` recarrega os workers sem trocar o PID principal: o certificado novo só aparece alguns segundos depois |
+| **Vaultwarden 1.37.5** (binário da produção, sha256 `b96f…c146`, copiado do LXC 110 com as bibliotecas musl e rodado no 906 com pasta de dados vazia) | **Não suporta.** Com o leaf ML-DSA-65 em `ROCKET_TLS`, o Rocket não sobe: `bad TLS private key: key parsed but is unusable` (o provedor `ring` não assina com ML-DSA). Com RSA (controle) sobe e serve, só com X25519, sem ML-KEM, igual à produção. Aceita um certificado só |
 
 Achados para as Fases 3 e 4:
 - Configurar `config/urls` **antes** de gerar raiz e intermediária. No laboratório foi depois, e os certificados de CA saíram sem AIA.
@@ -123,7 +124,6 @@ Achados para as Fases 3 e 4:
 - Só nginx e Apache servem dois certificados (RSA+ML-DSA). OpenBao, Technitium, pveproxy, AdGuard e Vaultwarden aceitam um só: trocar para ML-DSA neles quebra todo cliente sem ML-DSA.
 
 Pendências da Fase 2:
-- Vaultwarden: o `ring` não tem ML-DSA, então o Rocket provavelmente não serve certificado ML-DSA. Confirmar; se for o caso, fica com certificado clássico (o Rocket aceita um certificado só).
 - Clientes com a raiz PQC na trust store: Chrome, apps Bitwarden, Macs/Safari.
 
 **Fase 3: produção em paralelo**
@@ -135,7 +135,7 @@ Pendências da Fase 2:
 1. FreshRSS e phpIPAM (baixo risco).
 2. AdGuard e Technitium (painéis).
 3. Painel do Proxmox.
-4. Vaultwarden: volta antes do OpenBao na recuperação de desastre. Manter certificado clássico de fallback até validar.
+4. Vaultwarden: **fica com certificado clássico** até o pacote usar um provedor com ML-DSA (`aws-lc-rs`); o binário atual nem sobe com chave ML-DSA (Fase 2). Mesmo teste de reavaliação da lacuna de ML-KEM. Volta antes do OpenBao na recuperação de desastre.
 5. O próprio OpenBao por último.
 
 **Fase 5: consolidação e rollback**
