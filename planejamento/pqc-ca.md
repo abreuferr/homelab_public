@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas; Fase 2 em andamento** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC); Fase 3 começada: ensaio do upgrade OK, upgrade da produção pendente** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -126,10 +126,30 @@ Achados para as Fases 3 e 4:
 Pendências da Fase 2:
 - Clientes com a raiz PQC na trust store: Chrome, apps Bitwarden, Macs/Safari.
 
-**Fase 3: produção em paralelo**
-- Criar `pki-pqc` no OpenBao de produção sem tocar em `pki_root`/`pki_int`.
-- Distribuir a raiz nova nas trust stores, junto da antiga.
-- Publicar CRL e cadeia em URLs novas (pelo nome, não IP).
+**Fase 3: produção em paralelo** — começada em 2026-12-12
+
+Ensaio do upgrade 2.6.2 → 2.7.3 (2026-12-12), feito:
+- vzdump novo do 105 com o cofre selado: `/mnt/backup/manual-openbao-pqc-2026-12-12/vzdump-lxc-105-2026_12_12-16_24_15.tar.zst` (+ `.sha256`). **É o ponto de rollback do upgrade de produção** enquanto a produção não mudar.
+- Restaurado como CT 905 **sem rede** (`--delete net0` antes de iniciar), `.deb` 2.7.3 (sha256 `0800…b935`, igual ao índice assinado do repositório) instalado com `--force-confold`. Unseal e login `userpass` pelo usuário. Validado: 2.7.3 (Go 1.27.4), raft, HA ativo; 26 certificados em `pki_int`; role RSA intacta; emitir, revogar e `crl/rotate` OK, serial de teste na CRL; `raft snapshot save` OK; `generate-root` responde. Único aviso: eleição de líder do raft ao subir (normal com um nó). CT 905 destruído em seguida.
+- Lições:
+  - O pacote **não reinicia** o serviço. Depois do upgrade, `systemctl restart openbao` (sela o cofre).
+  - O config novo do pacote fica em `/etc/openbao/openbao.hcl.dpkg-dist` (storage `pebbledb`). Apagar para não ser usado por engano.
+  - `.deb` local no `apt-get install` tem de estar fora de `/root` (o apt lê como `_apt`).
+  - No `pct enter` de um restore do 105, o `/etc/profile.d/bao-addr.sh` aponta `BAO_ADDR` para o IP da produção. Num clone sem rede, exportar `BAO_ADDR=https://127.0.0.1:8200` e `BAO_TLS_SERVER_NAME=openbao.particula.local`.
+  - O restore do 105 herda `protection: 1`. Para destruir o clone: `pct set 905 --protection 0` antes do `pct destroy`.
+- Cobre a lacuna antiga do teste de restore: unseal e emissão a partir de um backup do 105 funcionam.
+
+Roteiro da sessão de produção (usuário no terminal para as chaves Shamir):
+1. Upgrade com o cofre selado (pode ser feito antes da sessão): `apt-mark unhold openbao`; `apt-get update`; `apt-get install -o Dpkg::Options::=--force-confold openbao=2.7.3`; `apt-mark hold openbao`; conferir `openbao.hcl` igual; apagar `openbao.hcl.dpkg-dist`; `systemctl restart openbao`.
+2. Unseal (2 chaves), login `userpass`. Conferir versão, contagem de certificados de `pki_int` e uma emissão de teste.
+3. `generate-root` (2 chaves) para o token de admin.
+4. Mounts, no padrão de nomes atual (`pki_root`/`pki_int`): `pki_pqc_root` (`max-lease-ttl=87600h`) e `pki_pqc_int` (`43800h`).
+5. **Antes de gerar**, `config/urls` dos dois mounts com `https://openbao.particula.local:8200/v1/<mount>/ca` e `.../crl`, e `config/crl` igual ao clássico (`auto_rebuild=true`).
+6. Raiz `Particula PQC Root CA` (ML-DSA-87, `ttl=87600h`); intermediária `Particula PQC Intermediate CA` (ML-DSA-65, CSR interno, assinada pela raiz, `ttl=43800h`, `set-signed`).
+7. Roles `particula-local` e `particula-server` em `pki_pqc_int`, iguais às clássicas, com `key_type=mldsa`, `key_bits=65`.
+8. Policy `pki-operator`: acrescentar os caminhos equivalentes de `pki_pqc_int` (issue nas duas roles, `certs`, `cert/*`, `revoke`, `crl/rotate` com `read`).
+9. Revogar o token de admin. `openbao-fim-sessao` (snapshot + selar).
+10. Distribuir a raiz PQC (junto da clássica): trust store do 105 (`update-ca-certificates`) e dos aparelhos do usuário. Testar a cadeia com `openssl verify` e nos clientes pendentes da Fase 2.
 
 **Fase 4: migração por ondas**
 1. FreshRSS e phpIPAM (baixo risco).
