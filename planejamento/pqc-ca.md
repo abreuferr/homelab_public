@@ -1,0 +1,68 @@
+# Plano: CA pós-quântica (PQC) para `particula.local`
+
+Estado: **proposta, nada executado** (2026-12-12). Fase 0 parcialmente coberta pelo que já está documentado.
+
+## Por quê
+
+- Confidencialidade: ameaça "coletar agora, decifrar depois". Vale desde já. Esforço baixo: TLS 1.3 com troca de chaves híbrida (ML-KEM).
+- Autenticação: ameaça é falsificação por computador quântico real. Urgência média, mas a raiz vale até 2036. O NIST planeja retirar os algoritmos vulneráveis dos padrões até 2035.
+- O unseal não muda: Shamir 2 de 3 e o cofre simétrico não dependem de chave pública.
+
+## Fatos (2026-12-12)
+
+Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)):
+- OpenBao 2.6.2 (`.deb` oficial), LXC 105, Debian 13. Config em `/etc/openbao/openbao.hcl`.
+- Storage `raft` desde 2026-12-12. A remoção do storage `file` na 2.7 já não afeta.
+- Cadeia: `Particula CA` (`pki_root`, 2026–2036) → `Particula Intermediate CA` (`pki_int`, 2026–2031).
+- Roles `particula-local` e `particula-server`: RSA 2048, `max_ttl=8760h`.
+- Listener: `tls_min_version = "tls12"`.
+- CRL com `auto_rebuild=true`. OCSP não é usado.
+- Pelo menos um leaf antigo (bitwarden) foi assinado direto pela raiz.
+
+**A conferir** (vindo de pesquisa externa, não verificado nas release notes):
+- OpenBao 2.7: ML-DSA (FIPS 204) no PKI para CA, CSR e leaf; padrão ML-DSA-44.
+- OpenBao 2.7: Transit com `mldsa-44/65/87`; listener com `tls_key_exchange_preferences` (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM1024).
+- OCSP da biblioteca Go sem ML-DSA. Sem impacto aqui (só CRL), mas a CRL assinada com ML-DSA tem de ser validada pelos clientes.
+- Sem SLH-DSA nem certificado híbrido/composto. Caminho: ML-DSA puro, hierarquia separada.
+- Outras breaking changes da 2.7: PKI rejeita FQDN com ponto final. Conferir a lista completa antes do upgrade.
+- Debian 13: OpenSSL 3.5 (ML-KEM híbrido preferido no TLS 1.3; X.509 com ML-DSA, RFC 9881), MariaDB 11.8, nginx 1.26.
+- Suporte a certificado ML-DSA ainda desconhecido em: MariaDB Galera, `pveproxy`, Vaultwarden, phpIPAM, FreshRSS, Macs.
+
+## Fases
+
+**Fase 0: inventário e baseline**
+- Por serviço: versão de OpenSSL/Go, tipo de chave, validade, quem valida o quê (CRL, cadeia, mTLS).
+- Medir quais conexões já negociam ML-KEM híbrido.
+
+**Fase 1: confidencialidade (sem CA nova)**
+- TLS 1.3 e troca híbrida nos serviços Debian 13.
+- Após o upgrade para 2.7: `tls_key_exchange_preferences` no listener do OpenBao.
+
+**Fase 2: laboratório**
+- Clonar o LXC 105 para ambiente isolado (mesmo cuidado do teste de restore: remover `net0` antes de iniciar) e subir a 2.7.
+- Mount `pki-pqc` separado: raiz ML-DSA-87, intermediária ML-DSA-65. O nível é decisão pendente (padrão do OpenBao é 44).
+- Roles equivalentes a `particula-local` e `particula-server`.
+- Testar cada consumidor, em especial o mTLS do Galera e a validação de CRL ML-DSA.
+
+**Fase 3: produção em paralelo**
+- Criar `pki-pqc` no OpenBao de produção sem tocar em `pki_root`/`pki_int`.
+- Distribuir a raiz nova nas trust stores, junto da antiga.
+- Publicar CRL e cadeia em URLs novas (pelo nome, não IP).
+
+**Fase 4: migração por ondas**
+1. FreshRSS e phpIPAM (baixo risco).
+2. Painel do Proxmox.
+3. Galera, rolling nos 3 nós.
+4. Vaultwarden: volta antes do OpenBao na recuperação de desastre. Manter certificado clássico de fallback até validar. O leaf antigo assinado pela raiz sai da intermediária.
+5. O próprio OpenBao por último.
+
+**Fase 5: consolidação e rollback**
+- Hierarquia clássica ativa até todos os clientes (incluindo Macs) validarem a cadeia PQC.
+- Definir data para desativar a clássica.
+- Onde o servidor suportar, servir certificado clássico e PQC ao mesmo tempo. Verificar por serviço.
+
+## Riscos
+
+- Clientes sem ML-DSA (Go antigo, navegadores, agentes). A Fase 2 mapeia.
+- Certificados e CRLs maiores. Medir no Galera.
+- Upgrade 2.6.2 → 2.7 com breaking changes. Ler as release notes antes; snapshot raft + vzdump antes do upgrade.
