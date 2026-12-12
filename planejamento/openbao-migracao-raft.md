@@ -77,7 +77,7 @@ Comandos no LXC 105, salvo indicação. `BAO_ADDR=https://203.0.113.15:8200`.
     - Serviços em uso seguem com o mesmo serial (ex.: `openssl s_client` no phpIPAM e no próprio OpenBao).
 11. **Snapshot (opcional, precisa de root sob demanda):** criar a policy `raft-snapshot` com `path "sys/storage/raft/snapshot" { capabilities = ["read"] }` e testar `bao operator raft snapshot save /tmp/teste.snap` com um token só dela. Se der 403, acrescentar `sudo` e testar de novo. A doc do OpenBao não deixa claro se precisa de `sudo`. Anexar ao `userpass` só se der certo. Apagar o `.snap` de teste com `shred -u`.
 12. **Encerrar:** `bao token revoke -self`, `sudo systemctl restart openbao` (sela).
-13. **Limpeza (depois de alguns dias sem problema):** apagar `/etc/openbao/migrate.hcl` e `/opt/openbao/data`. Os vzdump com o `file` saem na rotação de 2 dias.
+13. **Limpeza (depois de alguns dias sem problema):** apagar `/etc/openbao/migrate.hcl` e `/opt/openbao/data`. Os vzdump com o `file` saem na rotação de 2 dias. **Feito em 2026-12-12** (Fase 5 do [plano PQC](pqc-ca.md)); o backup avulso `manual-openbao-raft-2026-12-12` continua no `quark`.
 
 ## Volta atrás
 
