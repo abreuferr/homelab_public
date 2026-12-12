@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas em 2026-12-12** (falta o que está em "Pendências da Fase 0"). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 em andamento** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -83,11 +83,43 @@ Pendências da Fase 0:
 - **Lacuna aceita — Vaultwarden:** o pacote do Alpine (`vaultwarden-1.37.5-r0`) usa rustls 0.23.46 com o provedor `ring`, que não tem ML-KEM. Não há opção de configuração. Proxy reverso (nginx) foi descartado pelo usuário: mais um serviço no caminho da recuperação de desastre. O cliente Bitwarden já cifra o cofre antes de enviar; o que fica exposto a "coletar agora, decifrar depois" é o tráfego de login (hash da senha mestra) e metadados. **Reavaliar** a cada upgrade do pacote: `openssl s_client -connect vaultwarden.particula.local:8000 -groups X25519MLKEM768` tem de completar o handshake.
 - **Lacuna aceita — Pi-hole:** o FTL v6.9 traz Mbed TLS 4.0.0 embutido, sem ML-KEM. Painel só de admin na LAN, tráfego de pouco valor. **Reavaliar** a cada upgrade do FTL com o mesmo teste na porta 443. O certificado autoassinado `pi.hole` é item separado, fora do PQC.
 
-**Fase 2: laboratório**
-- Clonar o LXC 105 para ambiente isolado (mesmo cuidado do teste de restore: remover `net0` antes de iniciar) e subir a 2.7.
-- Mount `pki-pqc` separado: raiz ML-DSA-87, intermediária ML-DSA-65. O nível é decisão pendente (padrão do OpenBao é 44).
-- Roles equivalentes a `particula-local` e `particula-server`.
-- Testar cada consumidor, em especial Vaultwarden (rustls), `pveproxy` e os apps Bitwarden, e a leitura de CRL ML-DSA pelo `openssl crl`.
+**Fase 2: laboratório** — em andamento desde 2026-12-12
+
+Decisões do usuário (2026-12-12):
+- Laboratório em **LXC novo e vazio**, não clone do 105: nenhuma chave da produção sai do 105 e não precisa das chaves Shamir. O ensaio do upgrade com dados reais fica para um clone, logo antes do upgrade de produção.
+- Níveis: **raiz ML-DSA-87, intermediária ML-DSA-65, leaf ML-DSA-65**.
+
+Laboratório: LXC 906 `pqc-lab`, Debian 13, sem privilégio, `onboot 0`, IP fixo na faixa de servidores (sem registro DNS; testes com `--resolve`/`-servername`). SSH `cferreira` com as mesmas chaves dos outros hosts e o hardening padrão. OpenBao 2.7.3 do repositório apt, storage raft, cofre de **laboratório** com Shamir 1/1 e root token em `/root/lab-init.json` (600) dentro do 906 — aceitável só porque não guarda nada de produção. **Destruir o 906 ao fim da Fase 2.**
+
+Montado no 906:
+- `pki-pqc-root` (raiz ML-DSA-87, 10 anos) → `pki-pqc-int` (intermediária ML-DSA-65, 5 anos). Roles `particula-local` e `particula-server` iguais às de produção, com `key_type=mldsa`, `key_bits=65`.
+- `pki-rsa-lab`: CA RSA só para controle e teste de certificado duplo.
+- Listener TLS do OpenBao na LAN com leaf ML-DSA-65; nginx 1.26.3 (443 só ML-DSA, 8443 RSA+ML-DSA); Apache 2.4.72 (9443 só ML-DSA, 9444 RSA+ML-DSA).
+
+Resultados:
+
+| Teste | Resultado |
+|---|---|
+| Emissão ML-DSA (raiz 87, intermediária 65, leaf 65) | OK. `openssl verify` OK. Leaf com 5,7 KB DER (RSA 2048 ≈ 1 KB); raiz 7,5 KB; intermediária 6,9 KB |
+| CRL assinada com ML-DSA | OK. `pki-pqc-int` 3,5 KB (ML-DSA-65), `pki-pqc-root` 4,8 KB (ML-DSA-87). `openssl crl -CAfile` valida; `openssl verify -crl_check_all` recusa o revogado (`error 23 certificate revoked`) e aceita o válido |
+| Servidor só ML-DSA (OpenBao, nginx, Apache) + OpenSSL 3.5 | OK. TLS 1.3, `X25519MLKEM768` + assinatura `mldsa65`. Handshake ~17 KB lidos (contra ~3,3 KB com RSA) |
+| Servidor só ML-DSA + cliente TLS 1.2 ou sem `mldsa` nos sigalgs | Falha (handshake failure). ML-DSA só existe no TLS 1.3 |
+| **Certificado duplo RSA+ML-DSA** (nginx e Apache: dois pares `ssl_certificate`/`SSLCertificateFile`) | OK. Cliente com `mldsa65` recebe ML-DSA; cliente clássico e TLS 1.2 recebem RSA. **Caminho para a migração sem quebrar cliente antigo** |
+| curl 8.23 (OpenSSL 3.5.3) | OK nos dois modos |
+| CLI `bao` 2.7.3 (Go 1.27.4) → listener ML-DSA | OK |
+| **CLI `bao` 2.6.2 (Go 1.26.6) → listener ML-DSA** | **Falha** (`tls: handshake failure`). Go < 1.27 não aceita certificado ML-DSA |
+| Chrome 159 (neutrino) | Oferece `mldsa44/65/87` e `X25519MLKEM768`, recebe o leaf ML-DSA-65 e recusa com `certificate unknown` porque a raiz do laboratório não está na trust store. Validação completa não testada |
+| OCSP | Não testado (limitação conhecida do OpenBao com ML-DSA; o homelab não usa OCSP) |
+
+Achados para as Fases 3 e 4:
+- Configurar `config/urls` **antes** de gerar raiz e intermediária. No laboratório foi depois, e os certificados de CA saíram sem AIA.
+- O listener do OpenBao aceita só um certificado (`tls_cert_file`), sem modo duplo. Trocar o certificado do OpenBao para ML-DSA quebra todo cliente Go < 1.27, incluindo o `bao` 2.6.2. Atualizar todos os clientes `bao` antes.
+- AdGuard Home v1.0.2 é compilado com Go 1.27.4, a mesma versão que serve ML-DSA no OpenBao 2.7.3. Falta testar se ele aceita a chave ML-DSA na configuração.
+
+Pendências da Fase 2:
+- `pveproxy` (Proxmox), Technitium (.NET 10.0.16), AdGuard: testar servindo certificado ML-DSA ou duplo.
+- Vaultwarden: o `ring` não tem ML-DSA, então o Rocket provavelmente não serve certificado ML-DSA. Confirmar; se for o caso, fica com certificado clássico (o Rocket aceita um certificado só).
+- Clientes com a raiz PQC na trust store: Chrome, apps Bitwarden, Macs/Safari.
 
 **Fase 3: produção em paralelo**
 - Criar `pki-pqc` no OpenBao de produção sem tocar em `pki_root`/`pki_int`.
