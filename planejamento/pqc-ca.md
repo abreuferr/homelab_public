@@ -110,14 +110,19 @@ Resultados:
 | **CLI `bao` 2.6.2 (Go 1.26.6) → listener ML-DSA** | **Falha** (`tls: handshake failure`). Go < 1.27 não aceita certificado ML-DSA |
 | Chrome 159 (neutrino) | Oferece `mldsa44/65/87` e `X25519MLKEM768`, recebe o leaf ML-DSA-65 e recusa com `certificate unknown` porque a raiz do laboratório não está na trust store. Validação completa não testada |
 | OCSP | Não testado (limitação conhecida do OpenBao com ML-DSA; o homelab não usa OCSP) |
+| **AdGuard Home v1.0.2** (binário oficial, sha256 idêntico ao da produção) | **Não suporta.** A API `/control/tls/validate` recusa a chave: `tls: found unknown private key type *mldsa.PrivateKey in PKCS#8 wrapping`. O `configure` aceita com aviso, mas a porta HTTPS não sobe. Com RSA (controle) sobe. Aceita um certificado só |
+| **Technitium 15.6.2 / .NET 10.0.16** (script oficial, mesmas versões da produção) | **OK.** Painel em 53443 serve o leaf ML-DSA-65 a partir de PFX (`openssl pkcs12 -export`, padrão do OpenSSL 3.5). TLS 1.3, `X25519MLKEM768`, `mldsa65`. Cliente sem ML-DSA falha. Aceita um certificado só |
+| **pveproxy** (emulação: Perl 5.40 + Net::SSLeay 1.94 + AnyEvent 7.170, as mesmas chamadas de `PVE::Certificate` e `PVE::APIServer::AnyEvent` do PVE 9.3.1) | **OK no TLS.** `check_private_key` passa e o servidor `AnyEvent::TLS` serve ML-DSA-65 (TLS 1.3, `X25519MLKEM768`). Porém `get_certificate_info` dá `public-key-type` vazio (`EVP_PKEY_id = -1`: ML-DSA só existe no provider do OpenSSL 3.5, sem NID legado). A tela de certificados do Proxmox deve mostrar o tipo em branco. Aceita um certificado só (`pveproxy-ssl.pem`). **Confirmar no quark real** |
 
 Achados para as Fases 3 e 4:
 - Configurar `config/urls` **antes** de gerar raiz e intermediária. No laboratório foi depois, e os certificados de CA saíram sem AIA.
 - O listener do OpenBao aceita só um certificado (`tls_cert_file`), sem modo duplo. Trocar o certificado do OpenBao para ML-DSA quebra todo cliente Go < 1.27, incluindo o `bao` 2.6.2. Atualizar todos os clientes `bao` antes.
-- AdGuard Home v1.0.2 é compilado com Go 1.27.4, a mesma versão que serve ML-DSA no OpenBao 2.7.3. Falta testar se ele aceita a chave ML-DSA na configuração.
+- AdGuard Home v1.0.2 é compilado com Go 1.27.4 (o Go lê a chave ML-DSA), mas o código do próprio AdGuard só aceita RSA, ECDSA e Ed25519. Fica com RSA até uma versão nova.
+- Technitium: o script de instalação atual roda o serviço como `dns-server`; o PFX precisa ser legível por esse usuário (o erro é um genérico "Error occurred during a cryptographic operation"). Na produção (proton e neutron) o serviço roda como **root**, por ser instalação antiga.
+- Só nginx e Apache servem dois certificados (RSA+ML-DSA). OpenBao, Technitium, pveproxy, AdGuard e Vaultwarden aceitam um só: trocar para ML-DSA neles quebra todo cliente sem ML-DSA.
 
 Pendências da Fase 2:
-- `pveproxy` (Proxmox), Technitium (.NET 10.0.16), AdGuard: testar servindo certificado ML-DSA ou duplo.
+- `pveproxy`: confirmar no quark real (troca do `pveproxy-ssl.pem` com rollback). A emulação passou.
 - Vaultwarden: o `ring` não tem ML-DSA, então o Rocket provavelmente não serve certificado ML-DSA. Confirmar; se for o caso, fica com certificado clássico (o Rocket aceita um certificado só).
 - Clientes com a raiz PQC na trust store: Chrome, apps Bitwarden, Macs/Safari.
 
