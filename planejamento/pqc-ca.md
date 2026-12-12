@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); Fase 4 começada: onda 1 (FreshRSS e phpIPAM) feita, ondas 2 a 5 (AdGuard, Technitium, Proxmox, Vaultwarden, OpenBao) ficam com RSA** (2026-12-12). Laboratório: LXC 906 `pqc-lab` (destruído). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); Fase 4 feita: onda 1 (FreshRSS e phpIPAM) com certificado duplo, ondas 2 a 5 (AdGuard, Technitium, Proxmox, Vaultwarden, OpenBao) ficam com RSA; Fase 5 feita: clássica sem data de desativação, revisão em 2027-02** (2026-12-12). Laboratório: LXC 906 `pqc-lab` (destruído). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -171,14 +171,42 @@ Onda 1 (FreshRSS e phpIPAM), feita em 2026-12-12:
 4. Vaultwarden: **fica com certificado clássico** até o pacote usar um provedor com ML-DSA (`aws-lc-rs`); o binário atual nem sobe com chave ML-DSA (Fase 2). Mesmo teste de reavaliação da lacuna de ML-KEM. Volta antes do OpenBao na recuperação de desastre.
 5. O próprio OpenBao por último. **Decidida (2026-12-12): o listener fica com RSA.** Um certificado só por listener; as URLs de AIA e CRL de **todas** as CAs (clássica e PQC) apontam para `openbao.particula.local:8200`. Com ML-DSA, cliente sem ML-DSA perderia cadeias, CRLs, interface e API das duas CAs. Alternativa avaliada e não adotada: um segundo bloco `listener` com ML-DSA em outra porta (o OpenBao aceita vários listeners); ganho pequeno (só a interface no Chrome) contra uma porta nova na CA. O CLI `bao` (Go 1.27.4 no 105) já aceita ML-DSA. A renovação do leaf do listener (vence 2027-10-15) continua RSA.
 
-**Fase 5: consolidação e rollback**
-- Hierarquia clássica ativa até todos os clientes (incluindo Macs) validarem a cadeia PQC.
-- Definir data para desativar a clássica.
-- Onde o servidor suportar, servir certificado clássico e PQC ao mesmo tempo. Verificar por serviço.
+**Fase 5: consolidação e rollback** — feita em 2026-12-12
+
+Objetivo original: hierarquia clássica ativa até todos os clientes validarem a cadeia PQC; data para desativar a clássica; certificado duplo onde o servidor suportar.
+
+Estado final por serviço:
+
+| Serviço | Certificado | Condição para usar ML-DSA |
+|---|---|---|
+| FreshRSS, phpIPAM | RSA + ML-DSA (duplo) | Feito |
+| AdGuard | RSA | Versão que aceite chave ML-DSA |
+| Technitium | RSA | Um certificado só; painel some na migração para BIND9 |
+| Proxmox | RSA | `pveproxy` com dois certificados, ou clientes com ML-DSA em geral (inclusive o dispositivo da recuperação de desastre) |
+| Vaultwarden | RSA | Pacote com `aws-lc-rs` (ML-DSA e ML-KEM) |
+| OpenBao | RSA | Um certificado por listener; AIA/CRL de todas as CAs dependem dele |
+| Pi-hole, pfSense | autoassinados | Fora da CA interna |
+
+**Hierarquia clássica: sem data de desativação.** Cinco dos sete serviços da CA interna só funcionam com ela. Critérios para desativar (todos): os serviços acima aceitarem ML-DSA ou dois certificados; listener do OpenBao em ML-DSA sem perder clientes; Macs, apps Bitwarden e Android validando a cadeia PQC. Datas de revisão:
+- **2027-02**: antes da primeira renovação RSA (Proxmox, 2027-03-13). Reavaliar AdGuard, `pveproxy`, Vaultwarden e clientes.
+- **2030-09**: limite para decidir se a intermediária clássica (vence 2031-03-11) é renovada. Se a revisão ainda achar serviço sem ML-DSA, renovar.
+
+Calendário de renovação (cadeia → data):
+- Pi-hole (autoassinado) 2027-01-17 · Proxmox RSA 2027-03-13 · pfSense (autoassinado) 2027-05-21
+- Technitium RSA 2027-08-04 · Vaultwarden RSA 2027-08-23 · phpIPAM RSA 2027-08-25 · AdGuard RSA 2027-08-31
+- OpenBao RSA 2027-10-15 · FreshRSS RSA 2027-11-22 · FreshRSS e phpIPAM ML-DSA 2027-12-12
+- Intermediária clássica 2031-03-11 · intermediária PQC 2031-12-11 · raiz clássica 2036-02-22 · raiz PQC 2036-12-09
+- Nos serviços com certificado duplo, renovar os dois pares na mesma sessão para alinhar as datas (próxima: phpIPAM em 2027-08).
+
+Rollback de cada mudança:
+- **Certificado duplo** (FreshRSS, phpIPAM): apagar as duas linhas do par ML-DSA no vhost e fazer reload. Detalhes nos docs de cada serviço.
+- **Raízes nos hosts Debian**: `rm /usr/local/share/ca-certificates/particula-{pqc-,}root-ca.crt` e `update-ca-certificates --fresh`. No Chrome do neutrino: `certutil -d sql:$HOME/.pki/nssdb -D -n "Particula PQC Root CA"`.
+- **Hierarquia PQC**: só os dois leafs ML-DSA dependem dela. Rollback = tirar os pares ML-DSA e revogar os dois leafs (`4a:08:…:b0:a0` e `48:67:…:6f`). Desabilitar os mounts `pki_pqc_*` apaga as chaves das CAs (irreversível); não fazer sem decisão explícita.
+- **OpenBao 2.7.3**: sem downgrade. O vzdump de 2026-12-12 16:24 é anterior à hierarquia PQC: restaurar perde os mounts PQC, a policy nova e as emissões e revogações feitas depois. Ponto de restauração atual: snapshot raft `raft-20261212T205236Z.snap` e o vzdump noturno de 2026-12-13 02:05 (primeiro com 2.7.3 e a hierarquia PQC).
 
 ## Riscos
 
 - Clientes sem ML-DSA (Go antigo, navegadores, agentes). A Fase 2 mapeia.
-- Certificados e CRLs maiores. Irrelevante na LAN; medir o handshake no Vaultwarden.
+- Certificados e CRLs maiores. Irrelevante na LAN (handshake ML-DSA ~17 KB contra ~3,3 KB; CRL da intermediária 3,5 KB). Vaultwarden fica com RSA, então não há o que medir.
 - Upgrade 2.6.2 → 2.7.3: breaking changes conferidas acima. Snapshot raft + vzdump antes do upgrade.
 - `tls_key_exchange_preferences` com só valores PQC recusa clientes sem ML-KEM. Incluir um grupo clássico na lista ou testar todos os clientes antes.
