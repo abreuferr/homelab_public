@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fase 0 feita em 2026-12-12** (falta o que está em "Pendências da Fase 0"). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas em 2026-12-12** (falta o que está em "Pendências da Fase 0"). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -76,9 +76,12 @@ Pendências da Fase 0:
 - Clientes: navegadores, apps Bitwarden (celular e desktop), Macs, CLI `bao`. Versões e suporte a ML-DSA.
 - NetBird e syslog: não expõem TLS nas portas testadas. O rsyslog do OpenBao envia por TCP sem TLS.
 
-**Fase 1: confidencialidade (sem CA nova)**
-- TLS 1.3 e troca híbrida nos serviços Debian 13.
-- Após o upgrade para 2.7: `tls_key_exchange_preferences` no listener do OpenBao.
+**Fase 1: confidencialidade (sem CA nova)** — feita em 2026-12-12, sem mudança nos hosts
+
+- Serviços Debian 13, Proxmox, AdGuard, OpenBao e pfSense: TLS 1.3 com `X25519MLKEM768` já é o padrão (Fase 0). Nada a fazer.
+- OpenBao: `tls_key_exchange_preferences` (2.7) não é necessário para ter ML-KEM. Só usar se for para restringir; nesse caso, manter um grupo clássico na lista.
+- **Lacuna aceita — Vaultwarden:** o pacote do Alpine (`vaultwarden-1.37.5-r0`) usa rustls 0.23.46 com o provedor `ring`, que não tem ML-KEM. Não há opção de configuração. Proxy reverso (nginx) foi descartado pelo usuário: mais um serviço no caminho da recuperação de desastre. O cliente Bitwarden já cifra o cofre antes de enviar; o que fica exposto a "coletar agora, decifrar depois" é o tráfego de login (hash da senha mestra) e metadados. **Reavaliar** a cada upgrade do pacote: `openssl s_client -connect vaultwarden.particula.local:8000 -groups X25519MLKEM768` tem de completar o handshake.
+- **Lacuna aceita — Pi-hole:** o FTL v6.9 traz Mbed TLS 4.0.0 embutido, sem ML-KEM. Painel só de admin na LAN, tráfego de pouco valor. **Reavaliar** a cada upgrade do FTL com o mesmo teste na porta 443. O certificado autoassinado `pi.hole` é item separado, fora do PQC.
 
 **Fase 2: laboratório**
 - Clonar o LXC 105 para ambiente isolado (mesmo cuidado do teste de restore: remover `net0` antes de iniciar) e subir a 2.7.
