@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); falta distribuir a raiz PQC nos aparelhos do usuário** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); falta distribuir a raiz PQC nos aparelhos do usuário** (2026-12-12). Laboratório: LXC 906 `pqc-lab` (destruído). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
