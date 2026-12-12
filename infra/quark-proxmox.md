@@ -13,8 +13,10 @@ Nó Proxmox VE standalone (sem cluster/corosync), 4 vCPUs, 15GiB RAM. É o hospe
 
 | VMID | Nome | Status |
 |---|---|---|
-| 102 | opnsense | rodando — gateway ativo |
-| 111 | pfsense | parada — rollback do teste OPNsense; mantida parada, ainda não apagada |
+| 102 | opnsense | parada desde 2026-12-03 (volta para o pfSense) |
+| 111 | pfsense | rodando — gateway ativo desde 2026-12-03 |
+
+As duas VMs estão com `onboot: 1` e usam o mesmo IP `203.0.113.1` (verificado em 2026-12-12). Ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md).
 | 9000/9001 | templates debian12/13 | parados |
 
 VM 101 (`ca`) e VM 113 (`bitwarden`) já foram apagadas — não existem mais no `qm list`.

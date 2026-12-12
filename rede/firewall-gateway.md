@@ -1,17 +1,24 @@
-# Gateway/firewall — pfSense → OPNsense (203.0.113.1)
+# Gateway/firewall — pfSense (203.0.113.1)
 
 ## Estado atual
 
-O gateway real (WAN é PPPoE com IP público — não é ambiente isolado) está em **teste de migração do pfSense para o OPNsense**, ambos no mesmo IP `203.0.113.1`, no host `quark`:
+O gateway real (WAN é PPPoE com IP público — não é ambiente isolado) é o **pfSense**. As duas VMs usam o mesmo IP `203.0.113.1`, no host `quark`:
 
-- **pfSense** (VMID 111): parado (não apagado), mantido só como rollback de emergência. Será apagado (~set/2026) junto com as VMs `ca` e `bitwarden`.
-- **OPNsense** (VMID 102): ativo/em teste desde 2026-08-21. Acesso SSH habilitado, login root desabilitado, DNS do sistema apontando para proton/neutron (.10/.11).
+- **pfSense** (VMID 111): **gateway ativo**. Voltou a ser o gateway por decisão do usuário; a VM está rodando desde 2026-12-03 18:58 (confirmado em 2026-12-12 com `qm list`). O plano de apagá-lo foi cancelado.
+- **OPNsense** (VMID 102): **parado** desde a volta para o pfSense. Foi o gateway de 2026-08-21 a 2026-12-03. Acesso SSH habilitado, login root desabilitado, DNS do sistema apontando para proton/neutron (.10/.11). As seções sobre OPNsense abaixo ficam como histórico e servem se ele voltar.
 
-Ao ajudar com rede/firewall/DNS no homelab, considerar que o gateway pode estar num ou noutro conforme a fase da migração — confirmar qual VM está ativa antes de dar comandos de acesso/config, já que o IP é o mesmo nas duas.
+Ao ajudar com rede/firewall/DNS no homelab, confirmar qual VM está rodando (`qm list` no `quark`) antes de dar comandos de acesso/config, já que o IP é o mesmo nas duas.
+
+**Pendências da volta para o pfSense (achadas em 2026-12-12):**
+
+- **Risco:** as duas VMs estão com `onboot: 1`. Num reboot do `quark`, as duas sobem com o mesmo IP `203.0.113.1`. Corrigir com `qm set 102 --onboot 0` (não aplicado ainda).
+- O pfSense **não envia log ao syslog central**. O último registro em `/var/log/remote/` é do OPNsense, em 2026-12-04 00:36. Reconfigurar o syslog remoto no pfSense.
+- SSH no pfSense (porta 22) deu timeout a partir da estação em 2026-12-12. Causa não investigada.
+- O pfSense tem o hardening de SSH de 2026-08-04 e um certificado da CA interna (seção abaixo). Os bloqueios na WAN (alias `blocklist_wireguard_scanner`), o usuário de API e a auditoria de 2026-08-21/23 foram feitos só no OPNsense. Conferir se o pfSense precisa de equivalentes.
 
 O projeto próprio (nunca foi um repositório git) foi removido por redundância — este é o histórico consolidado. Credenciais reais (`.api-credentials`, chave privada do cert da GUI) são mantidas fora deste repositório, nunca commitadas.
 
-## pfSense — gotchas técnicos (referência histórica)
+## pfSense — gotchas técnicos
 
 Acesso root: chave SSH de `root` removida (hardening 2026-08-04) — vira root via SSH (porta 22) + `su -` (senha própria, usuário administrativo no grupo `wheel`). **`PermitRootLogin no` não sobrevive a reboot** — o script gerador `/etc/sshd` recalcula `PermitRootLogin yes` sempre que a conta `admin` da GUI está habilitada; tornar isso permanente exigiria editar o script fora do fluxo suportado pelo Netgate (se perderia num upgrade) — decidido não fazer.
 
