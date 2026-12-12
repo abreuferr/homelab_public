@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC); Fase 3 começada: ensaio do upgrade OK, upgrade da produção pendente** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC); Fase 3 começada: ensaio OK, produção atualizada para 2.7.3; falta a sessão com as chaves (passos 2–10)** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -11,7 +11,7 @@ Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a rai
 ## Fatos (2026-12-12)
 
 Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)):
-- OpenBao 2.6.2 (`.deb` oficial; repositório apt `pkgs.openbao.org` adicionado em 2026-12-12, candidato 2.7.3), LXC 105, Debian 13. Config em `/etc/openbao/openbao.hcl`.
+- OpenBao 2.7.3 desde 2026-12-12 (repositório apt `pkgs.openbao.org`, em `apt-mark hold`; antes 2.6.2 via `.deb` oficial), LXC 105, Debian 13. Config em `/etc/openbao/openbao.hcl`.
 - Storage `raft` desde 2026-12-12. A remoção do storage `file` na 2.7 já não afeta.
 - Cadeia: `Particula CA` (`pki_root`, 2026–2036) → `Particula Intermediate CA` (`pki_int`, 2026–2031).
 - Roles `particula-local` e `particula-server`: RSA 2048, `max_ttl=8760h`.
@@ -141,6 +141,7 @@ Ensaio do upgrade 2.6.2 → 2.7.3 (2026-12-12), feito:
 
 Roteiro da sessão de produção (usuário no terminal para as chaves Shamir):
 1. Upgrade com o cofre selado (pode ser feito antes da sessão): `apt-mark unhold openbao`; `apt-get update`; `apt-get install -o Dpkg::Options::=--force-confold openbao=2.7.3`; `apt-mark hold openbao`; conferir `openbao.hcl` igual; apagar `openbao.hcl.dpkg-dist`; `systemctl restart openbao`.
+   **Feito em 2026-12-12 20:36**: 2.7.3, raft, selado, `openbao.hcl` com o mesmo sha256, `.dpkg-dist` (pebbledb) apagado, `openbao` de volta em hold. Rollback: vzdump de 16:24 citado acima.
 2. Unseal (2 chaves), login `userpass`. Conferir versão, contagem de certificados de `pki_int` e uma emissão de teste.
 3. `generate-root` (2 chaves) para o token de admin.
 4. Mounts, no padrão de nomes atual (`pki_root`/`pki_int`): `pki_pqc_root` (`max-lease-ttl=87600h`) e `pki_pqc_int` (`43800h`).
