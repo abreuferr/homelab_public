@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); falta distribuir a raiz PQC nos aparelhos do usuário** (2026-12-12). Laboratório: LXC 906 `pqc-lab` (destruído). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); Fase 4 começada: onda 1 (FreshRSS e phpIPAM) feita** (2026-12-12). Laboratório: LXC 906 `pqc-lab` (destruído). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -124,7 +124,7 @@ Achados para as Fases 3 e 4:
 - Só nginx e Apache servem dois certificados (RSA+ML-DSA). OpenBao, Technitium, pveproxy, AdGuard e Vaultwarden aceitam um só: trocar para ML-DSA neles quebra todo cliente sem ML-DSA.
 
 Pendências da Fase 2:
-- Clientes com a raiz PQC na trust store: Chrome, apps Bitwarden, Macs/Safari.
+- Clientes com a raiz PQC na trust store: ~~Chrome~~ (neutrino, 2026-12-12: valida a cadeia ML-DSA completa), apps Bitwarden, Macs/Safari.
 
 **Fase 3: produção em paralelo** — começada em 2026-12-12
 
@@ -153,8 +153,17 @@ Roteiro da sessão de produção (usuário no terminal para as chaves Shamir):
    **Passos 2–9 feitos em 2026-12-12 20:39–20:45**: unseal, conferência (2.7.3, 26 certificados, emissão RSA de teste revogada), `generate-root`, mounts, URLs, CRL (`ocsp_disable=true`), raiz ML-DSA-87 e intermediária ML-DSA-65, roles iguais às clássicas (só `key_type`, `key_bits` e `key_usage=[DigitalSignature]` diferem), `pki-operator` com os caminhos PQC, emissão ML-DSA de teste revogada e presente na CRL, snapshot `raft-20261212T204520Z.snap`, cofre selado. O token `userpass` da sessão apareceu no chat e foi revogado pelo accessor. Detalhes em [pki-ca-openbao.md](../seguranca/pki-ca-openbao.md).
 10. Distribuir a raiz PQC (junto da clássica): trust store do 105 (`update-ca-certificates`, **feito**) e dos aparelhos do usuário (pendente). Testar a cadeia com `openssl verify` e nos clientes pendentes da Fase 2.
 
-**Fase 4: migração por ondas**
-1. FreshRSS e phpIPAM (baixo risco).
+**Fase 4: migração por ondas** — começada em 2026-12-12
+
+Onda 1 (FreshRSS e phpIPAM), feita em 2026-12-12:
+- Pré-requisito: raiz PQC no NSS do Chrome do neutrino (`certutil -A -t "C,,"`, ao lado da `Particula CA`).
+- Leafs ML-DSA-65 emitidos em `pki_pqc_int/issue/particula-server` (só EKU de servidor), mesmos SANs dos RSA, TTL 8760h (vencem 2027-12-12). A chave passou só por pipe no neutrino (OpenBao → memória → `cat >` no destino, umask 077); nenhuma cópia em disco fora do destino. Sessão do OpenBao fechada com `openbao-fim-sessao`.
+- Certificado duplo RSA + ML-DSA nos dois. O RSA continua igual e vence na data antiga. Detalhes nos docs de cada serviço.
+- Teste com OpenSSL 3.5: cliente padrão recebe ML-DSA-65 (cadeia PQC); só RSA no TLS 1.3 e TLS 1.2 recebem RSA (cadeia clássica); todos com verificação OK. Chrome 159 no neutrino e Capy Reader (Android) funcionam.
+- **Achado:** todo cliente que anuncia ML-DSA recebe o leaf ML-DSA e **não** volta para o RSA se não confiar na raiz PQC. Isso inclui Chrome 159, OpenSSL 3.5 (todos os hosts Debian 13: `curl`, `wget`, Python) e Go 1.27+. Teste: `curl --cacert <só a raiz clássica>` no phpIPAM falha com erro 60. Antes de cada onda, a raiz PQC precisa estar no trust store de todo cliente com esse perfil. Nenhum cliente automático do FreshRSS ou do phpIPAM foi encontrado; o uso planejado da API do phpIPAM (migração do Technitium) vai precisar da raiz PQC.
+- Rollback de cada serviço: tirar o par ML-DSA do vhost e fazer reload.
+
+1. FreshRSS e phpIPAM (baixo risco). **Feita em 2026-12-12.**
 2. AdGuard e Technitium (painéis).
 3. Painel do Proxmox.
 4. Vaultwarden: **fica com certificado clássico** até o pacote usar um provedor com ML-DSA (`aws-lc-rs`); o binário atual nem sobe com chave ML-DSA (Fase 2). Mesmo teste de reavaliação da lacuna de ML-KEM. Volta antes do OpenBao na recuperação de desastre.
