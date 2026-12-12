@@ -15,6 +15,8 @@
 - Hardening SSH: host nasceu com config frouxa (`PermitRootLogin prohibit-password`, `PasswordAuthentication yes`, parâmetros soltos) — corrigido via drop-in `/etc/ssh/sshd_config.d/99-hardening.conf` (Alpine já inclui esse diretório por padrão). Único host do homelab hardenizado via drop-in em vez de editar `sshd_config` direto — repetir esse método se outro host Alpine aparecer.
 - Migração de dados: exportação JSON do Bitwarden antigo, importada pelo navegador no Vaultwarden novo. Extensão do Chrome precisa apontar para a URL **com a porta** (`:8000`), senão dá "Failed to fetch".
 
+**PQC (2026-12-12):** o Vaultwarden fica com RSA (não sobe com chave ML-DSA; ver [plano PQC](../planejamento/pqc-ca.md)). Teste por proxy só-ML-DSA: a extensão do Chrome aceita; o app Android 17 recusa (`no suitable signature algorithm`). Mesmo que o Vaultwarden passe a aceitar ML-DSA, o app Android exige o RSA enquanto a pilha TLS dele não anunciar ML-DSA.
+
 ## Bitwarden (host antigo, histórico)
 
 VM KVM `bitwarden.particula.local` (`203.0.113.21`, VMID 113 em `quark`) — instância self-hosted oficial do Bitwarden (não Vaultwarden), desativada em 2026-08-23 e substituída pelo LXC acima. O projeto próprio (`git@github.com:abreuferr/bitwarden.git`) foi removido por redundância; este é o histórico consolidado.
