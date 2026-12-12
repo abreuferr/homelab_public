@@ -13,14 +13,20 @@ Ao ajudar com rede/firewall/DNS no homelab, confirmar qual VM está rodando (`qm
 
 - ~~Risco: as duas VMs com `onboot: 1` no mesmo IP `203.0.113.1`~~ **Corrigido em 2026-12-12:** `qm set 102 --onboot 0`. Só o pfSense (111) sobe no boot do `quark`.
 - ~~pfSense sem syslog remoto~~ **Resolvido em 2026-12-12:** envia ao syslog central por UDP, formato RFC 5424. Ver [../servicos/syslog.md](../servicos/syslog.md).
-- SSH no pfSense (porta 22) deu timeout a partir da estação em 2026-12-12. Causa não investigada.
+- ~~SSH no pfSense com timeout~~ **Resolvido em 2026-12-12:**
+  - O SSH escuta na **porta 59022**, não na 22. A 22 dá timeout porque o pfSense descarta sem resposta as portas sem serviço.
+  - A chave pública do usuário administrativo não estava autorizada. Foi incluída pela GUI (System → User Manager → Authorized SSH Keys). O usuário está no grupo `admins`, shell `tcsh`.
+  - **SSHd Key Only: Public Key Only** ligado (System → Advanced → Admin Access). Agora `PasswordAuthentication no` e `ChallengeResponseAuthentication no`. Cliente sem chave recebe só `Permission denied (publickey)`. `PermitRootLogin yes` continua (ver gotcha abaixo), mas o `root` não tem chave, então não entra.
+  - No cliente, usar `IdentitiesOnly=yes` e indicar só a chave certa. Sem isso, o cliente oferece todas as chaves, e as falhas contam para o `sshguard` do pfSense.
+  - Versão: pfSense 2.9.0-RELEASE.
+  - Divergência: em 2026-12-12 o usuário administrativo está só em `admins` e `nobody`, sem `wheel`. No FreeBSD, o `su` exige `wheel`, então o `su -` descrito abaixo pode não funcionar. Não testado.
 - O pfSense tem o hardening de SSH de 2026-08-04. A GUI serve certificado próprio (serial `6D5294698A645064`, vence 2027-05-21), não um certificado da CA interna; os 2 certificados `pfsense` da CA foram revogados em 2026-12-12 por falta de uso. Os bloqueios na WAN (alias `blocklist_wireguard_scanner`), o usuário de API e a auditoria de 2026-08-21/23 foram feitos só no OPNsense. Conferir se o pfSense precisa de equivalentes.
 
 O projeto próprio (nunca foi um repositório git) foi removido por redundância — este é o histórico consolidado. Credenciais reais (`.api-credentials`, chave privada do cert da GUI) são mantidas fora deste repositório, nunca commitadas.
 
 ## pfSense — gotchas técnicos
 
-Acesso root: chave SSH de `root` removida (hardening 2026-08-04) — vira root via SSH (porta 22) + `su -` (senha própria, usuário administrativo no grupo `wheel`). **`PermitRootLogin no` não sobrevive a reboot** — o script gerador `/etc/sshd` recalcula `PermitRootLogin yes` sempre que a conta `admin` da GUI está habilitada; tornar isso permanente exigiria editar o script fora do fluxo suportado pelo Netgate (se perderia num upgrade) — decidido não fazer.
+Acesso root: chave SSH de `root` removida (hardening 2026-08-04) — vira root via SSH (porta 59022 desde pelo menos 2026-12; era 22 em 2026-08) + `su -` (senha própria, usuário administrativo no grupo `wheel`). **`PermitRootLogin no` não sobrevive a reboot** — o script gerador `/etc/sshd` recalcula `PermitRootLogin yes` sempre que a conta `admin` da GUI está habilitada; tornar isso permanente exigiria editar o script fora do fluxo suportado pelo Netgate (se perderia num upgrade) — decidido não fazer.
 
 Causa de um outage de GUI (2026-08-04, após edição direta de `config.xml`):
 1. **Cache de config obsoleto:** `config_read_file(true, true)` no bootstrap nunca compara mtime com cache ativo — editar `config.xml` fora de `write_config()` deixa `/tmp/config.cache` travado no valor antigo. Fix: apagar `/tmp/config.cache` força reparse.
