@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC); Fase 3 começada: ensaio OK, produção atualizada para 2.7.3; falta a sessão com as chaves (passos 2–10)** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); falta distribuir a raiz PQC nos aparelhos do usuário** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -150,7 +150,8 @@ Roteiro da sessão de produção (usuário no terminal para as chaves Shamir):
 7. Roles `particula-local` e `particula-server` em `pki_pqc_int`, iguais às clássicas, com `key_type=mldsa`, `key_bits=65`.
 8. Policy `pki-operator`: acrescentar os caminhos equivalentes de `pki_pqc_int` (issue nas duas roles, `certs`, `cert/*`, `revoke`, `crl/rotate` com `read`).
 9. Revogar o token de admin. `openbao-fim-sessao` (snapshot + selar).
-10. Distribuir a raiz PQC (junto da clássica): trust store do 105 (`update-ca-certificates`) e dos aparelhos do usuário. Testar a cadeia com `openssl verify` e nos clientes pendentes da Fase 2.
+   **Passos 2–9 feitos em 2026-12-12 20:39–20:45**: unseal, conferência (2.7.3, 26 certificados, emissão RSA de teste revogada), `generate-root`, mounts, URLs, CRL (`ocsp_disable=true`), raiz ML-DSA-87 e intermediária ML-DSA-65, roles iguais às clássicas (só `key_type`, `key_bits` e `key_usage=[DigitalSignature]` diferem), `pki-operator` com os caminhos PQC, emissão ML-DSA de teste revogada e presente na CRL, snapshot `raft-20261212T204520Z.snap`, cofre selado. O token `userpass` da sessão apareceu no chat e foi revogado pelo accessor. Detalhes em [pki-ca-openbao.md](../seguranca/pki-ca-openbao.md).
+10. Distribuir a raiz PQC (junto da clássica): trust store do 105 (`update-ca-certificates`, **feito**) e dos aparelhos do usuário (pendente). Testar a cadeia com `openssl verify` e nos clientes pendentes da Fase 2.
 
 **Fase 4: migração por ondas**
 1. FreshRSS e phpIPAM (baixo risco).
