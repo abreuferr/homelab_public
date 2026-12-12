@@ -8,12 +8,12 @@ Roteiro para reconstruir o homelab depois de perder o host `quark` (Proxmox), as
 - Backup `vzdump` acessível para restauração (`qmrestore`/`pct restore`).
 - Acesso administrativo disponível — obrigatório para qualquer acesso a qualquer host restaurado.
 - Senha mestra do Vaultwarden do usuário — não fica documentada em lugar nenhum deste repositório, por design. Sem ela não dá para recuperar as chaves de unseal do OpenBao (ver Fase 1, passo 3).
-- Credenciais PPPoE do provedor de internet, para a WAN do OPNsense — não estão neste repositório.
+- Credenciais PPPoE do provedor de internet, para a WAN do pfSense — não estão neste repositório.
 - Um dispositivo com **IP estático manual** na faixa `203.0.113.0/24` para acessar o painel do Proxmox (`https://203.0.113.5:8006`) — o DHCP da LAN é o `proton` (ver Fase 1, passo 2), que só volta depois de restaurado; sem IP estático não dá pra alcançar o Proxmox nesse meio-tempo.
 
 ## Fase 0 — Base do Proxmox
 
-1. Rede: bridge/VLAN configurada manualmente pelo usuário (fora deste roteiro, mesma decisão que a reinstalação do Proxmox) — `203.0.113.5/24`, gateway `203.0.113.1` (assim que o OPNsense voltar).
+1. Rede: bridge/VLAN configurada manualmente pelo usuário (fora deste roteiro, mesma decisão que a reinstalação do Proxmox) — `203.0.113.5/24`, gateway `203.0.113.1` (assim que o pfSense voltar).
 2. Reaplicar hardening do host: hardening de SSH, firewall do Proxmox restringindo 8006/3128 à `203.0.113.0/24`, certificado do painel web emitido pela CA interna assim que o OpenBao estiver de pé (Fase 1, passo 4).
 3. Storage: recriar `local` (dir) e `local-lvm` (thin LVM) com tamanhos equivalentes ao inventário anterior (ver [infra/quark-proxmox.md](infra/quark-proxmox.md)); criar `/mnt/backup` apontando para onde o backup off-site foi restaurado/montado.
 
@@ -21,8 +21,9 @@ Roteiro para reconstruir o homelab depois de perder o host `quark` (Proxmox), as
 
 A ordem importa por dependência, não é arbitrária nem por VMID.
 
-1. **OPNsense (VMID 102)** — primeiro. É o gateway/firewall da rede; sem ele não há saída WAN (necessária para baixar pacotes durante o resto da restauração).
+1. **pfSense (VMID 111)** — primeiro. É o gateway/firewall da rede; sem ele não há saída WAN (necessária para baixar pacotes durante o resto da restauração).
    - Restaurar (`qmrestore`), validar IP `203.0.113.1`, reconectar WAN PPPoE com as credenciais do provedor.
+   - Não restaurar o OPNsense (VMID 102) com `onboot` ligado: ele usa o mesmo IP `203.0.113.1`.
 2. **proton (LXC 116) e neutron (LXC 117)** — DNS **e DHCP** (`proton` é quem serve DHCP pra LAN, não o OPNsense — `neutron` é só DNS secundário, não assume DHCP se `proton` cair). Sem `proton`, nenhum dispositivo novo entrando na LAN recebe IP via DHCP (o dispositivo usado para administrar a restauração precisa de IP estático até aqui, ver Pré-requisitos); sem os dois, nenhum hostname `*.particula.local` resolve.
    - Restaurar os dois (`pct restore`), validar com `dig @203.0.113.10` e `dig @203.0.113.11`, confirmar DHCP respondendo (`proton`) antes de voltar a depender dele em vez do IP estático.
    - Se o `pct restore` falhar ou o backup estiver indisponível, reconstrução completa do zero (instalação, settings, zonas, DHCP) está documentada em [rede/dr-technitium-proton.md](../rede/dr-technitium-proton.md) e [rede/dr-technitium-neutron.md](../rede/dr-technitium-neutron.md).

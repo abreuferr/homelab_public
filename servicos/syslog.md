@@ -6,7 +6,7 @@ Host de syslog central do homelab. Migrado de VM (108, apagada de vez — `qm de
 
 ## Configuração
 
-rsyslog 8.2504.0-1, recebe UDP+TCP :514 só de `OPNsense.particula.local` (ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md)), grava em `/var/log/remote/<host>/messages.log`, retenção 14 dias via `/etc/logrotate.d/remote-syslog` (antes não rotacionava e acumulou 930MB). Permissão de `10-remote.conf` corrigida para `root:root 0644` (estava com dono/grupo incorretos).
+rsyslog 8.2504.0-1, recebe UDP+TCP :514 (ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md)). Fontes: o gateway e o `openbao`. **Desde a volta para o pfSense (2026-12-03), o gateway não envia log:** o último registro de `OPNsense.particula.local` é de 2026-12-04 00:36, e o pfSense não está configurado para enviar. O rsyslog grava em `/var/log/remote/<host>/messages.log`, retenção 14 dias via `/etc/logrotate.d/remote-syslog` (antes não rotacionava e acumulou 930MB). Permissão de `10-remote.conf` corrigida para `root:root 0644` (estava com dono/grupo incorretos).
 
 Hardening SSH aplicado desde a criação — CT nasceu sem usuário administrativo/sem `sudo` (template mínimo), configurado do zero no mesmo padrão do resto do homelab.
 

@@ -61,7 +61,7 @@ Endpoints públicos do OpenBao úteis sem autenticação: `GET /v1/pki_root/ca/p
 **Rede e TLS do listener:**
 - A porta 8200 só aceita `203.0.113.0/24` e o próprio LXC, por `nftables` **dentro do LXC** (`/etc/nftables.conf`, serviço habilitado: `iif lo accept`, `tcp dport 8200 ip saddr 203.0.113.0/24 accept`, `tcp dport 8200 drop`; o resto do tráfego, incluindo SSH, segue liberado). Testado: LAN, loopback e SSH continuam acessando. O bloqueio de outras sub-redes não foi testado.
 - **Não usar o firewall do Proxmox para o CT 105:** não existe `105.fw` e o `net0` não tem `firewall=1`; ligá-lo exige reiniciar o CT, o que sela o cofre. As regras do `host.fw` valem só para o host `quark`.
-- Ganho pequeno: todo acesso à 8200 já vem da LAN e o OPNsense não tem port-forward. É defesa em profundidade.
+- Ganho pequeno: todo acesso à 8200 já vem da LAN e o OPNsense não tinha port-forward (verificado quando ele era o gateway; no pfSense, a confirmar). É defesa em profundidade.
 - `tls_min_version = "tls12"` no listener do `openbao.hcl`, aplicado com reload (sem selar). O OpenBao já usava TLS 1.2 como mínimo por padrão; a linha só deixa isso explícito. TLS 1.1 rejeitado, 1.2 e 1.3 aceitos.
 
 ## Revisão de segurança (2026-10-15) — pendências
@@ -79,7 +79,7 @@ Policies no servidor (2026-10-15): `admin`, `default`, `root` (padrão do OpenBa
 
 Revisão somente leitura, sem token. Itens abertos, por prioridade:
 
-1. **Média:** reemitir os demais leafs com as URLs novas, na renovação de cada um (ver acima). Inventário em 2026-10-15: 14 leafs ainda com URL antiga; o mais próximo vence em 2027-03-12 (`bitwarden`, `ca`). `ca.particula.local` (VM apagada) e, a confirmar, `bitwarden` e `pfsense` são certificados de hosts que não existem mais; candidatos a revogação.
+1. **Média:** reemitir os demais leafs com as URLs novas, na renovação de cada um (ver acima). Inventário em 2026-10-15: 14 leafs ainda com URL antiga; o mais próximo vence em 2027-03-12 (`bitwarden`, `ca`). `ca.particula.local` (VM apagada) e, a confirmar, `bitwarden` são certificados de hosts que não existem mais; candidatos a revogação. **Não revogar `pfsense`:** o pfSense voltou a ser o gateway em 2026-12-03 (ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md)).
 2. ~~Audit device~~ **Resolvido em 2026-10-15** (ver seção abaixo).
 3. **Média:** policy `pki-operator` criada e testada em 2026-10-15 (emite em `pki_int/issue/particula-local` e `pki_int/issue/particula-server`, lê/lista/revoga certificados, lê config e `sys/audit`; nega escrita em config, policies e mounts). **Ainda não atribuída:** o `userpass` do usuário `cferreira` segue com a policy `admin` (`path "*"` com `sudo`), root-equivalente, com TTL de ~1h. Trocar para `pki-operator` no uso diário e deixar `admin` só para o root token do Vaultwarden.
 4. ~~Porta 8200 e TLS mínimo~~ **Resolvido em 2026-10-15** (ver seção "Roles de emissão e rede").
