@@ -15,7 +15,7 @@ Roteiro para reconstruir o homelab depois de perder o host `quark` (Proxmox), as
 
 1. Rede: bridge/VLAN configurada manualmente pelo usuário (fora deste roteiro, mesma decisão que a reinstalação do Proxmox) — `203.0.113.5/24`, gateway `203.0.113.1` (assim que o pfSense voltar).
 2. Reaplicar hardening do host: hardening de SSH, firewall do Proxmox restringindo 8006/3128 à `203.0.113.0/24`, certificado do painel web emitido pela CA interna assim que o OpenBao estiver de pé (Fase 1, passo 4).
-3. Storage: recriar `local` (dir) e `local-lvm` (thin LVM) com tamanhos equivalentes ao inventário anterior (ver [infra/quark-proxmox.md](infra/quark-proxmox.md)); criar `/mnt/backup` apontando para onde o backup off-site foi restaurado/montado.
+3. Storage: recriar `local` (dir) e `local-lvm` (thin LVM) com tamanhos equivalentes ao inventário anterior (ver [infra/quark-proxmox.md](../infra/quark-proxmox.md)); criar `/mnt/backup` apontando para onde o backup off-site foi restaurado/montado.
 
 ## Fase 1 — Ordem de restauração das VMs/CTs
 
@@ -30,7 +30,7 @@ A ordem importa por dependência, não é arbitrária nem por VMID.
 3. **Vaultwarden (LXC 110)** — antes do OpenBao. É onde estão as chaves de unseal (Shamir). Não há root token guardado: tarefa de admin no OpenBao usa `generate-root` com as chaves (ver [seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)).
    - Restaurar (`pct restore`), desbloquear com a senha mestra do usuário — isso quebra a dependência circular (Vaultwarden não depende do OpenBao para abrir).
 4. **openbao (LXC 105)** — CA.
-   - Restaurar (`pct restore`), desselar manualmente com 2 das 3 chaves Shamir recuperadas do Vaultwarden (passo anterior) — ver [seguranca/pki-ca-openbao.md](seguranca/pki-ca-openbao.md).
+   - Restaurar (`pct restore`), desselar manualmente com 2 das 3 chaves Shamir recuperadas do Vaultwarden (passo anterior) — ver [seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md).
    - Validar: `GET /v1/pki_int/ca/pem` respondendo, emissão de certificado de teste funcionando.
    - **Gotchas de TLS no unseal (confirmados em 2026-09-10, corrigidos em definitivo no próprio LXC 105 no mesmo dia):**
      - O CLI `bao` aponta para `127.0.0.1` por padrão, mas o certificado do OpenBao só tem SAN para `203.0.113.15` — **corrigido** via `/etc/profile.d/bao-addr.sh` (`export BAO_ADDR=https://203.0.113.15:8200`), carregado automaticamente em qualquer login shell no LXC. Se precisar rodar `bao` fora de um shell de login (ex. script não-interativo), exportar a variável manualmente.
