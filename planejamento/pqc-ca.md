@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **proposta, nada executado** (2026-12-12). Fase 0 parcialmente coberta pelo que já está documentado. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fase 0 feita em 2026-12-12** (falta o que está em "Pendências da Fase 0"). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -17,7 +17,7 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 - Roles `particula-local` e `particula-server`: RSA 2048, `max_ttl=8760h`.
 - Listener: `tls_min_version = "tls12"`.
 - CRL com `auto_rebuild=true`. OCSP não é usado.
-- Pelo menos um leaf antigo (bitwarden) foi assinado direto pela raiz.
+- O leaf antigo `bitwarden` assinado direto pela raiz era da VM 113, já apagada. O Vaultwarden atual usa leaf da intermediária (conferido na Fase 0).
 
 **OpenBao 2.7**, conferido em 2026-12-12 no `CHANGELOG.md` e nas docs da tag `v2.7.3` (versão estável mais nova, 2026-11-19; 2.7.0 saiu em 2026-09-23):
 - PKI: ML-DSA (FIPS 204) em todas as ações de CA, CSR e leaf. `key_type=mldsa`, `key_bits` = 44 (padrão), 65 ou 87.
@@ -39,14 +39,42 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 - `file` em `bao operator migrate` será removido na 2.8.
 
 **A conferir** (vindo de pesquisa externa, não verificado):
-- Debian 13: OpenSSL 3.5 (ML-KEM híbrido preferido no TLS 1.3; X.509 com ML-DSA, RFC 9881), MariaDB 11.8, nginx 1.26.
-- Suporte a certificado ML-DSA ainda desconhecido em: MariaDB Galera, `pveproxy`, Vaultwarden, phpIPAM, FreshRSS, Macs.
+- OpenSSL 3.5 com X.509 ML-DSA (RFC 9881). A troca híbrida ML-KEM já foi confirmada na Fase 0.
+- Suporte a certificado ML-DSA ainda desconhecido em: `pveproxy`, Vaultwarden (rustls), AdGuard (Go), Technitium (.NET), Apache, nginx, navegadores, Macs.
 
 ## Fases
 
-**Fase 0: inventário e baseline**
-- Por serviço: versão de OpenSSL/Go, tipo de chave, validade, quem valida o quê (CRL, cadeia, mTLS).
-- Medir quais conexões já negociam ML-KEM híbrido.
+**Fase 0: inventário e baseline** — feita em 2026-12-12
+
+Método: `openssl s_client` (OpenSSL 3.5.3, cliente padrão oferece `X25519MLKEM768` primeiro) a partir do `neutrino`, em todos os hosts do `quark` e no gateway. Versões coletadas por SSH (Vaultwarden por `pct exec`). Cadeias validadas com `-CAfile` da raiz.
+
+| Serviço | Endpoint | Software / TLS | Grupo negociado | Certificado | Vence |
+|---|---|---|---|---|---|
+| OpenBao | `openbao:8200` | OpenBao 2.6.2 (Go) | X25519MLKEM768 | CA interna, RSA 2048 | 2027-10-15 |
+| Proxmox | `quark:8006` | PVE 9.3.1, OpenSSL 3.5.10 | X25519MLKEM768 | CA interna, RSA 2048 | 2027-03-13 |
+| FreshRSS | `freshrss:443` | Apache 2.4.71, OpenSSL 3.5.10 | X25519MLKEM768 | CA interna, RSA 2048 | 2027-11-22 |
+| phpIPAM | `phpipam:443` | nginx 1.26.3, OpenSSL 3.5.10 | X25519MLKEM768 | CA interna, RSA 2048 | 2027-08-25 |
+| AdGuard | `adguard:443` | AdGuard Home v1.0.2 (Go) | X25519MLKEM768 | CA interna, RSA 2048 | 2027-08-31 |
+| Technitium | `proton:53443`, `neutron:53443` | .NET 10.0.16, OpenSSL 3.5.10 | X25519MLKEM768 | CA interna, RSA 2048 | 2027-08-04 |
+| Vaultwarden | `vaultwarden:8000` | Vaultwarden 1.37.5 (Rocket/rustls), Alpine 3.24 | **X25519 (sem ML-KEM)** | CA interna, RSA 2048 | 2027-08-23 |
+| Pi-hole | `pihole:443` | FTL v6.9 | **X25519 (sem ML-KEM)** | **autoassinado `pi.hole`**, EC P-384 | 2027-01-17 |
+| pfSense | gateway `:443` | pfSense | X25519MLKEM768 | **autoassinado**, RSA 2048 | 2027-05-21 |
+| Immich | `immich:2283` | — | **sem TLS** (HTTP) | — | — |
+| qBittorrent | `qbittorrent:8090` | — | **sem TLS** (HTTP) | — | — |
+
+CA: `Particula CA` (RSA 4096, sha256WithRSA, vence 2036-02-22) → `Particula Intermediate CA` (RSA 4096, vence 2031-03-11). Todo leaf da CA usa sha256WithRSA. As 8 cadeias da CA interna validam (`Verify return code: 0`). Todos aceitam TLS 1.2 e 1.3.
+
+Achados:
+- Confidencialidade: 8 de 10 endpoints TLS já negociam ML-KEM híbrido **sem nenhuma mudança**. O OpenBao 2.6.2 também (Go já prefere X25519MLKEM768); o `tls_key_exchange_preferences` da 2.7 só serve para restringir.
+- Lacunas de ML-KEM: Vaultwarden (rustls sem ML-KEM nessa build) e Pi-hole (FTL). Forçando só `X25519MLKEM768`, os dois recusam o handshake.
+- O Galera citado no plano original **não existe mais** (CTs 120–122 removidos). Não há mTLS no homelab hoje.
+- Ninguém consulta CRL de forma automática: os clientes são navegadores e CLIs. O OCSP não é usado.
+- Immich e qBittorrent servem só HTTP. O Pi-hole e o pfSense servem certificado autoassinado. Isso está fora da CA e é anterior ao PQC.
+
+Pendências da Fase 0:
+- Lista de certificados emitidos em `pki_int` (precisa unseal; o cofre estava selado).
+- Clientes: navegadores, apps Bitwarden (celular e desktop), Macs, CLI `bao`. Versões e suporte a ML-DSA.
+- NetBird e syslog: não expõem TLS nas portas testadas. O rsyslog do OpenBao envia por TCP sem TLS.
 
 **Fase 1: confidencialidade (sem CA nova)**
 - TLS 1.3 e troca híbrida nos serviços Debian 13.
@@ -56,7 +84,7 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 - Clonar o LXC 105 para ambiente isolado (mesmo cuidado do teste de restore: remover `net0` antes de iniciar) e subir a 2.7.
 - Mount `pki-pqc` separado: raiz ML-DSA-87, intermediária ML-DSA-65. O nível é decisão pendente (padrão do OpenBao é 44).
 - Roles equivalentes a `particula-local` e `particula-server`.
-- Testar cada consumidor, em especial o mTLS do Galera e a validação de CRL ML-DSA.
+- Testar cada consumidor, em especial Vaultwarden (rustls), `pveproxy` e os apps Bitwarden, e a leitura de CRL ML-DSA pelo `openssl crl`.
 
 **Fase 3: produção em paralelo**
 - Criar `pki-pqc` no OpenBao de produção sem tocar em `pki_root`/`pki_int`.
@@ -65,9 +93,9 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 
 **Fase 4: migração por ondas**
 1. FreshRSS e phpIPAM (baixo risco).
-2. Painel do Proxmox.
-3. Galera, rolling nos 3 nós.
-4. Vaultwarden: volta antes do OpenBao na recuperação de desastre. Manter certificado clássico de fallback até validar. O leaf antigo assinado pela raiz sai da intermediária.
+2. AdGuard e Technitium (painéis).
+3. Painel do Proxmox.
+4. Vaultwarden: volta antes do OpenBao na recuperação de desastre. Manter certificado clássico de fallback até validar.
 5. O próprio OpenBao por último.
 
 **Fase 5: consolidação e rollback**
@@ -78,6 +106,6 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 ## Riscos
 
 - Clientes sem ML-DSA (Go antigo, navegadores, agentes). A Fase 2 mapeia.
-- Certificados e CRLs maiores. Medir no Galera.
+- Certificados e CRLs maiores. Irrelevante na LAN; medir o handshake no Vaultwarden.
 - Upgrade 2.6.2 → 2.7.3: breaking changes conferidas acima. Snapshot raft + vzdump antes do upgrade.
 - `tls_key_exchange_preferences` com só valores PQC recusa clientes sem ML-KEM. Incluir um grupo clássico na lista ou testar todos os clientes antes.
