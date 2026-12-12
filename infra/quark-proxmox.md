@@ -134,6 +134,10 @@ Não havia telemetria de software para temperatura antes disso (só inspeção f
 
 `/usr/local/sbin/proxmox-backup.sh` passou a chamar `/usr/local/sbin/ntfy-alert.sh` (prioridade `high`) em todo ponto de falha: lock já em uso, `/mnt/backup` não montado, espaço insuficiente, `vzdump` com exit code != 0. Substitui a expectativa antiga (comentário do próprio script) de que "cron/e-mail" sinalizaria a falha — nunca sinalizava, por causa do postfix loopback-only (mesma razão do monitor de temperatura acima). Backup do script anterior em `/usr/local/sbin/proxmox-backup.sh.bak-20260905113716` no host. Validado com `bash -n` nos dois lados (local e no host) e teste direto do `ntfy-alert.sh` (HTTP 200, notificação recebida); não foi rodado um `vzdump` real de teste, mesma razão do bugfix anterior — validação de ponta a ponta acontece na próxima execução agendada (`0 2 * * *`). Detalhes do script e dos tópicos em [../servicos/ntfy.md](../servicos/ntfy.md).
 
+## Monitor do TCP 514 do syslog (criado 2026-12-12)
+
+`/usr/local/sbin/syslog-tcp-monitor.sh` (root:root, 750), cron do root a cada 5 min. Alerta via `ntfy-alert.sh` quando o TCP 514 do CT 118 fica 10 min sem aceitar conexão. Detalhes em [../servicos/syslog.md](../servicos/syslog.md).
+
 ## Desligamento em massa para manutenção (criado 2026-09-23)
 
 `/usr/local/sbin/shutdown-all-guests.sh` (root:root, 750). Desliga todas as VMs e LXCs rodando no host, para manutenção do host físico (`sudo /usr/local/sbin/shutdown-all-guests.sh`).
