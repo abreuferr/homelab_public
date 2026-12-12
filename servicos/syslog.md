@@ -6,7 +6,7 @@ Host de syslog central do homelab. Migrado de VM (108, apagada de vez — `qm de
 
 ## Configuração
 
-rsyslog 8.2504.0-1, recebe UDP+TCP :514 (ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md)). Fontes: o gateway e o `openbao`. **Desde a volta para o pfSense (2026-12-03), o gateway não envia log:** o último registro de `OPNsense.particula.local` é de 2026-12-04 00:36, e o pfSense não está configurado para enviar. O rsyslog grava em `/var/log/remote/<host>/messages.log`, retenção 14 dias via `/etc/logrotate.d/remote-syslog` (antes não rotacionava e acumulou 930MB). Permissão de `10-remote.conf` corrigida para `root:root 0644` (estava com dono/grupo incorretos).
+rsyslog 8.2504.0-1, recebe UDP+TCP :514 (ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md)). Fontes: o gateway (`pfsense.particula.local`, UDP, desde 2026-12-12) e o `openbao` (TCP). A pasta `OPNsense.particula.local` é do período em que o OPNsense era o gateway. O rsyslog grava em `/var/log/remote/<host>/messages.log`, retenção 14 dias via `/etc/logrotate.d/remote-syslog` (antes não rotacionava e acumulou 930MB). Permissão de `10-remote.conf` corrigida para `root:root 0644` (estava com dono/grupo incorretos).
 
 Hardening SSH aplicado desde a criação — CT nasceu sem usuário administrativo/sem `sudo` (template mínimo), configurado do zero no mesmo padrão do resto do homelab.
 
@@ -23,3 +23,11 @@ Dois problemas encontrados numa checagem de rotina, ambos corrigidos no mesmo di
 
 - **TCP:514 caiu de novo** no boot de 2026-10-07 (mesmo erro `Cannot assign requested address`) e ficou fechado 8 dias sem ninguém perceber. Correção durável: drop-in `/etc/systemd/system/rsyslog.service.d/10-network-online.conf` com `Wants=` e `After=network-online.target`; rsyslog reiniciado e TCP voltou a escutar. Não testado com reboot. Se repetir, o ordering não basta e o próximo passo é `bindaddress` em `0.0.0.0` ou `systemd.socket`.
 - **Nova fonte:** `openbao` (LXC 105, 203.0.113.15) envia o audit log do OpenBao por TCP:514 (tag `openbao-audit:`, JSON, tokens com hash). Grava em `/var/log/remote/openbao/messages.log`. Antes, a doc dizia que só o OPNsense enviava.
+
+## TCP:514 caiu pela 3ª vez e pfSense como fonte (2026-12-12)
+
+- **TCP:514 caiu de novo** no boot de 2026-12-02 (mesmo `Cannot assign requested address`), mesmo com o drop-in `After=network-online.target`. O ordering não basta. O UDP sobrevive porque o `imudp` usa freebind (log: `bound address ... IP free`); o `imtcp` não tem essa opção.
+- **Correção:** em `/etc/rsyslog.d/10-remote.conf`, o `imtcp` ficou sem `address` (`input(type="imtcp" port="514")`), escutando em `0.0.0.0` e `[::]`. Não depende mais do IP no boot. A exposição não muda: o CT só tem `eth0` e `lo`, e o IPv6 de `eth0` é só link-local. O drop-in foi mantido. Validado com `rsyslogd -N1`, restart e `ss -lntup`. Não testado com reboot.
+- **Fila do OpenBao entregue:** o audit ficou preso na fila em disco do LXC 105 (`/var/spool/rsyslog/fwd_openbao_audit.*`) desde 2026-12-02. Depois do conserto, a fila esvaziou sozinha: o último evento local (`audit.log`) é igual ao último recebido. Nada se perdeu.
+- **pfSense como fonte:** configurado pela GUI (Status → System Logs → Settings): formato **syslog (RFC 5424)** para o hostname vir certo, Remote Logging ligado, origem LAN, IPv4, servidor `203.0.113.16:514` (UDP; o pfSense não envia por TCP), conteúdo *Everything*. Grava em `/var/log/remote/pfsense.particula.local/messages.log`. Chegam `filterlog`, `nginx`, `syslogd` e `sshguard`.
+- **Pendente:** não há alerta quando a porta TCP para de escutar. As 3 quedas só foram percebidas dias depois.
