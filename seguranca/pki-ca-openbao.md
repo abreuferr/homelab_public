@@ -66,16 +66,16 @@ Endpoints públicos do OpenBao úteis sem autenticação: `GET /v1/pki_root/ca/p
 
 ## Revisão de segurança (2026-10-15) — pendências
 
-Policies no servidor (2026-10-15): `admin`, `default`, `root` (padrão do OpenBao), `pki-operator` (ver item 3) e as três abaixo. Nenhuma está atribuída a um método de autenticação: o único usuário `userpass` usa `pki-operator` desde 2026-12-12, e não há `auth/token/roles`. Elas só servem para tokens criados à mão com `bao token create -policy=<nome>`. Sobras de backups de policies no home do usuário administrativo foram removidas em 2026-10-15.
+Policies no servidor (2026-12-12): `root` e `default` (padrão do OpenBao), `admin`, `pki-operator`, `generate-root` e `pki-read`. Métodos de auth: `token/` e `userpass/`. O único usuário `userpass` tem `pki-operator` + `generate-root`. Não há `auth/token/roles`.
 
 | Policy | Permite | Uso |
 |---|---|---|
-| `pki-read` | Listar `pki_int/certs` e ler `pki_int/cert/*` | Inventário de certificados emitidos, só leitura |
-| `pki-issue-https` | `create`/`update` em `pki_int/issue/particula-local` e `pki_int/sign/particula-local` | Emitir certificado (chave gerada no servidor) ou assinar CSR, limitado pela role |
-| `fix-pki-crl` | `read`/`update` em `pki_root/config/crl` e `pki_int/config/crl`; `read` em `pki_root/crl-rotate` e `pki_int/crl-rotate` | Corrigir a config da CRL e forçar rotação (usada no ajuste do `auto_rebuild` de 2026-08-04) |
+| `pki-operator` | Emitir em `particula-local`/`particula-server`, listar/ler/revogar certificados, `crl/rotate`, ler config, `sys/audit` e policies | Login `userpass` do dia a dia |
+| `generate-root` (2026-12-12) | `read`/`update`/`delete` em `sys/generate-root-token/attempt`, `update` em `sys/generate-root-token/update` | Login `userpass`; permite iniciar o `generate-root`, que ainda exige 2 chaves Shamir |
+| `pki-read` | Listar `pki_int/certs` e ler `pki_int/cert/*` | Sem uso (nenhum usuário) |
 
-- `pki-issue-https` e `pki-operator` se sobrepõem na emissão em `particula-local`. A `pki-operator` é a mais completa (emite nas duas roles, revoga, lê config) e é a recomendada. `pki-issue-https` não tem mais uso: o procedimento do FreshRSS passou a emitir com `pki-operator` (ver [../servicos/freshrss.md](../servicos/freshrss.md)). Pode ser removida na próxima sessão com root sob demanda.
-- `fix-pki-crl` tem `update` em `config/crl`: quem a tiver pode desligar `auto_rebuild` ou encurtar o prazo e deixar a CRL vencer de novo. Criar token só quando precisar e com TTL curto.
+- `pki-issue-https` e `fix-pki-crl` foram **apagadas em 2026-12-12** (sem uso; nenhum usuário, nenhuma `auth/token/roles`).
+- `admin` (`path "*"` com `sudo`) continua no servidor, mas nenhum usuário a tem. `pki-read` também está sem uso. Candidatas a remoção numa próxima sessão com root.
 
 Revisão somente leitura, sem token. Itens abertos, por prioridade:
 
@@ -84,7 +84,7 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
    - Revogados em 2026-12-12 (sem uso), com `crl/rotate` em seguida: `ca.particula.local` `5d:14` (leaf comum, não é a CA; VM apagada), `openbao` antigos `24:cb` e `68:be`, `phpipam` antigos `29:1a` e `7b:63`, `pfsense` `15:f6` e `1d:b6` (a GUI do pfSense serve certificado próprio, não da CA). A CRL de `pki_int` passou a listar 14 serials.
    - Já estavam revogados desde 2026-10-15 (registro que faltava): os 2 `bitwarden` válidos e os 3 do Galera (`node1`..`node3`, cluster removido; ver [../servicos/mariadb-galera.md](../servicos/mariadb-galera.md)).
 2. ~~Audit device~~ **Resolvido em 2026-10-15** (ver seção abaixo).
-3. ~~Média: `pki-operator` sem uso~~ **Resolvido em 2026-12-12:** o usuário `userpass` administrativo usa só `pki-operator` (`auth/userpass/users/<usuário>/policies`). A policy ganhou `pki_int/crl/rotate` com `read`. Testado: lista certificados, lê roles, lê `sys/audit` e lista policies, rotaciona a CRL; nega (403) escrever policy, mudar as policies do próprio usuário, mudar `config/crl` e listar tokens. Tarefas de admin usam root sob demanda (ver "Root token e chaves de unseal").
+3. ~~Média: `pki-operator` sem uso~~ **Resolvido em 2026-12-12:** o usuário `userpass` administrativo usa `pki-operator` (mais `generate-root`, ver abaixo) (`auth/userpass/users/<usuário>/policies`). A policy ganhou `pki_int/crl/rotate` com `read`. Testado: lista certificados, lê roles, lê `sys/audit` e lista policies, rotaciona a CRL; nega (403) escrever policy, mudar as policies do próprio usuário, mudar `config/crl` e listar tokens. Tarefas de admin usam root sob demanda (ver "Root token e chaves de unseal").
 4. ~~Porta 8200 e TLS mínimo~~ **Resolvido em 2026-10-15** (ver seção "Roles de emissão e rede").
 5. ~~Baixa: hcl, NTP, unattended-upgrades, auditd~~ **Resolvido em 2026-12-12:**
    - `auditd` **não é viável** no LXC 105 e o item foi encerrado. O CT não tem privilégio (`unprivileged: 1`), e o subsistema de audit do kernel pertence só ao host. Testado: o `auditctl` respondeu `The audit system is disabled`, o `audit-rules.service` falhou e o `auditd.service` não subiu. O pacote foi removido com `purge`, sem sobras. Tornar o CT privilegiado pioraria o isolamento da CA e exigiria restart (o cofre sela). O `auditd` no host `quark` foi descartado porque a mudança afetaria o Proxmox inteiro. As ações no OpenBao já ficam registradas pelo audit device, que envia ao syslog central.
@@ -92,20 +92,24 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
    - NTP: o host `quark` está com `NTP service: active` e relógio sincronizado. O LXC usa o relógio do host, então o `inactive` dentro do LXC é normal.
    - `unattended-upgrades` instalado, só com as origens padrão do Debian (trixie e trixie-security). `/etc/apt/apt.conf.d/51unattended-upgrades-openbao` põe o pacote `openbao` na blacklist e mantém `Automatic-Reboot "false"`: restart sela o cofre, então o OpenBao só é atualizado à mão, com unseal planejado. `/etc/apt/apt.conf.d/20auto-upgrades` liga a rotina diária. Testado com `unattended-upgrade --dry-run -d`.
 6. **Baixa:** nenhuma CA tem name constraints para `particula.local`; backup off-site inexistente; unseal e emissão a partir do restore não testados.
-7. **Sem evidência:** parâmetros reais das roles (`max_ttl`, `key_usage`) e mounts. Policies e tokens conferidos em 2026-12-12.
+7. ~~Sem evidência: roles e mounts~~ **Conferido em 2026-12-12:** `particula-local` e `particula-server` iguais exceto `client_flag`; ambas `allowed_domains=[particula.local]` com subdomínios, `allow_any_name=false`, `enforce_hostnames=true`, `require_cn=true`, IP SAN só de `203.0.113.0/24`, RSA 2048, `max_ttl=8760h`, `key_usage=[DigitalSignature, KeyAgreement, KeyEncipherment]`. `pki_root` não tem roles. Mounts: `pki_int` (`max_lease_ttl` 5 anos), `pki_root` (10 anos). Auth `token/` e `userpass/` sem tune próprio (padrão do OpenBao).
+8. **Média:** o storage `file` está obsoleto e **será removido no OpenBao 2.7.0** (aviso no journal desde 2026-12-12). Antes de atualizar o pacote, migrar para `raft` com `bao operator migrate`. O `openbao` está fora do `unattended-upgrades`, então não atualiza sozinho. O journal também avisa que falta `api_addr` no `openbao.hcl`.
 
 ## Root token e chaves de unseal
 
 **Modelo desde 2026-12-12: root sob demanda.** Não existe token admin ou root guardado. O token root-equivalente de 90 dias venceu em 2026-11-23 e não foi recriado.
 
-- Uso diário: login `userpass` com a policy `pki-operator` (emitir, listar, revogar, rotacionar CRL).
-- Tarefa de admin (policy, mount, config, auth): gerar root com as chaves Shamir, usar e revogar na mesma sessão. No LXC 105:
-  1. `bao operator generate-root -init` → anotar Nonce e OTP (o OTP só aparece aqui; se perder, `-cancel` e recomeçar).
-  2. `bao operator generate-root -nonce=<nonce>` duas vezes, uma chave Shamir por vez → a segunda mostra o `Encoded Token`.
-  3. `bao operator generate-root -decode=<encoded token> -otp=<otp>` → token root (sem vencimento).
-  4. Usar com `BAO_TOKEN=<token>` e no fim `bao token revoke -self`. Se não der, revogar pelo accessor (`bao list auth/token/accessors`, `bao token revoke -accessor <acc>`).
-- Testado em 2026-12-12: gerou token com policy `root` e foi revogado pelo accessor. Nunca colar o Encoded Token junto com o OTP em lugar nenhum: os dois juntos dão o token root.
-- Selar no fim de uma sessão: `sudo systemctl restart openbao` (não precisa de token; a `pki-operator` não pode usar `sys/seal`).
+- Uso diário: login `userpass` (`pki-operator` + `generate-root`).
+- **Gotcha do OpenBao ≥ 2.5.3:** o `generate-root` **exige token** (`disable_unauthed_generate_root_endpoints=true` por padrão no listener; o caminho antigo `sys/generate-root/*` responde `unsupported operation`). Só as chaves Shamir não bastam. Por isso o login `userpass` tem a policy `generate-root`. Um teste anterior, em 2026-12-12, pareceu provar o contrário porque havia um token `admin` em `~/.vault-token`; ao tirar o `admin` do login, o cofre ficou sem caminho de admin até a recuperação abaixo.
+- Tarefa de admin (policy, mount, config, auth), no LXC 105, depois do unseal:
+  1. `bao login -no-print -method=userpass username=<usuário>`
+  2. `bao operator generate-root -init` → anotar Nonce e OTP (o OTP só aparece aqui; se perder, `-cancel` e recomeçar).
+  3. `bao operator generate-root -nonce=<nonce>` duas vezes, uma chave Shamir por vez → a segunda mostra o `Encoded Token`.
+  4. `bao operator generate-root -decode=<encoded token> -otp=<otp>` e depois `bao login -no-print` com o token root (troca o `~/.vault-token`).
+  5. No fim, `bao token revoke -self` e `sudo systemctl restart openbao` (sela).
+- Nunca colar o Encoded Token junto com o OTP em lugar nenhum: os dois juntos dão o token root. Sem o `-decode` do CLI, decodificar à mão: base64 do encoded token (sem padding), XOR byte a byte com o OTP.
+- **Recuperação se não houver nenhum login com `generate-root`** (feita e testada em 2026-12-12): acrescentar `disable_unauthed_generate_root_endpoints = false` ao bloco `listener` do `openbao.hcl`, reiniciar e fazer unseal; gerar root pelo caminho antigo sem token (`PUT /v1/sys/generate-root/attempt` com `{}`, depois `PUT /v1/sys/generate-root/update` com `{"key":"...","nonce":"..."}` duas vezes, lendo a chave com `read -s`); decodificar e fazer login; consertar; revogar o root; **tirar a linha** do `openbao.hcl` e reiniciar.
+- Selar no fim de uma sessão: `sudo systemctl restart openbao` (não precisa de token; nenhuma policy do dia a dia tem `sys/seal`).
 - Chaves de unseal reais ficam no Vaultwarden do usuário — nunca em arquivo de memória ou neste repositório.
 - Histórico: antes havia token root-equivalente de 90 dias em `~/.vault-token`. **Cuidado se voltar a esse modelo:** o mount `token/` tem `max_lease_ttl` que corta silenciosamente qualquer `-ttl` maior — checar `bao read sys/auth/token/tune`. Achado antigo: `~/.vault-token` já teve root token em texto puro com `ttl=0`.
 
