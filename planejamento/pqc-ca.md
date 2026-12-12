@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); falta distribuir a raiz PQC nos aparelhos do usuário** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); falta distribuir a raiz PQC nos aparelhos do usuário** (2026-12-12). Laboratório: LXC 906 `pqc-lab`. Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -89,7 +89,7 @@ Decisões do usuário (2026-12-12):
 - Laboratório em **LXC novo e vazio**, não clone do 105: nenhuma chave da produção sai do 105 e não precisa das chaves Shamir. O ensaio do upgrade com dados reais fica para um clone, logo antes do upgrade de produção.
 - Níveis: **raiz ML-DSA-87, intermediária ML-DSA-65, leaf ML-DSA-65**.
 
-Laboratório: LXC 906 `pqc-lab`, Debian 13, sem privilégio, `onboot 0`, IP fixo na faixa de servidores (sem registro DNS; testes com `--resolve`/`-servername`). SSH `cferreira` com as mesmas chaves dos outros hosts e o hardening padrão. OpenBao 2.7.3 do repositório apt, storage raft, cofre de **laboratório** com Shamir 1/1 e root token em `/root/lab-init.json` (600) dentro do 906 — aceitável só porque não guarda nada de produção. **Destruir o 906 ao fim da Fase 2.**
+Laboratório: LXC 906 `pqc-lab`, Debian 13, sem privilégio, `onboot 0`, IP fixo na faixa de servidores (sem registro DNS; testes com `--resolve`/`-servername`). SSH `cferreira` com as mesmas chaves dos outros hosts e o hardening padrão. OpenBao 2.7.3 do repositório apt, storage raft, cofre de **laboratório** com Shamir 1/1 e root token em `/root/lab-init.json` (600) dentro do 906 — aceitável só porque não guarda nada de produção. **Destruído em 2026-12-12** (`pct destroy 906 --purge`, volume LVM removido). Os testes de cliente que faltam usam a raiz PQC de produção.
 
 Montado no 906:
 - `pki-pqc-root` (raiz ML-DSA-87, 10 anos) → `pki-pqc-int` (intermediária ML-DSA-65, 5 anos). Roles `particula-local` e `particula-server` iguais às de produção, com `key_type=mldsa`, `key_bits=65`.
