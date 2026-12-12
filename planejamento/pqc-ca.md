@@ -124,7 +124,17 @@ Achados para as Fases 3 e 4:
 - Só nginx e Apache servem dois certificados (RSA+ML-DSA). OpenBao, Technitium, pveproxy, AdGuard e Vaultwarden aceitam um só: trocar para ML-DSA neles quebra todo cliente sem ML-DSA.
 
 Pendências da Fase 2:
-- Clientes com a raiz PQC na trust store: ~~Chrome~~ (neutrino, 2026-12-12: valida a cadeia ML-DSA completa), apps Bitwarden, Macs/Safari.
+- Clientes com a raiz PQC na trust store: ~~Chrome~~ (neutrino, 2026-12-12: valida a cadeia ML-DSA completa), ~~apps Bitwarden~~ (parcial, ver abaixo), Macs/Safari, app Bitwarden desktop Linux.
+
+Teste dos apps Bitwarden (2026-12-12): proxy **temporário** nginx em `phpipam:8443`, servindo **só** o leaf ML-DSA-65 do phpIPAM (TLS 1.3), com `proxy_pass` para `vaultwarden:8000` (verificação do upstream ligada). Log sem URL, porque o hub de notificações leva `access_token` na query. Proxy e logs removidos no mesmo dia (logs com `shred -u`); 8443 fechada.
+
+| Cliente | Resultado |
+|---|---|
+| Extensão Bitwarden no Chrome 159 (neutrino) | **OK.** Login, sincronização e notificações (101) só com ML-DSA; `X25519MLKEM768` |
+| App Bitwarden no Android 17 (moto g86), raiz PQC instalada como CA de usuário | **Não suporta.** Nginx: `SSL_do_handshake() failed (no suitable signature algorithm)`: a pilha TLS do app não anuncia ML-DSA. A raiz PQC instala normalmente; o problema é só o handshake |
+| App Bitwarden desktop Linux | Não testado |
+
+Consequência: o Android só funciona com ML-DSA em serviço com certificado duplo (recebe o RSA; caso do Capy Reader no FreshRSS). Reforça RSA em todo serviço que aceita um certificado só (ondas 2 a 5). A raiz PQC continua instalada no celular.
 
 **Fase 3: produção em paralelo** — começada em 2026-12-12
 
