@@ -26,6 +26,8 @@ Em `quark` (`/usr/local/sbin/ntfy-alert.sh`, root:root 750). Outros scripts do h
 
 **Adotado em `proxmox-backup.sh` em 2026-09-05** (backup do script original em `/usr/local/sbin/proxmox-backup.sh.bak-20260905113716` no host): alerta de alta prioridade em cada ponto de falha (lock já em uso, `/mnt/backup` não montado, espaço insuficiente, `vzdump` com exit code != 0). Substitui a expectativa antiga de "cron/e-mail sinaliza a falha", que nunca funcionava por causa do postfix loopback-only.
 
+**Adotado em `syslog-tcp-monitor.sh` em 2026-12-12:** alerta quando o TCP 514 do syslog central para de aceitar conexão. Ver [syslog.md](syslog.md).
+
 **Ainda não convertido / fora de escopo por ora:** o `ultimate-updater` (BassT23/Proxmox, `/etc/ultimate-updater/update.conf`) só suporta notificação por e-mail nativamente (sem webhook/ntfy) — mas não está agendado via cron nem systemd timer neste host (rodado manualmente pelo usuário), então não há alerta silencioso em produção esperando esse gap. Se um dia for agendado, precisa de um wrapper que capture o log e chame `ntfy-alert.sh`.
 
 ## Instalação (app do usuário)
