@@ -12,7 +12,7 @@ Ao ajudar com rede/firewall/DNS no homelab, confirmar qual VM está rodando (`qm
 **Pendências da volta para o pfSense (achadas em 2026-12-12):**
 
 - ~~Risco: as duas VMs com `onboot: 1` no mesmo IP `203.0.113.1`~~ **Corrigido em 2026-12-12:** `qm set 102 --onboot 0`. Só o pfSense (111) sobe no boot do `quark`.
-- O pfSense **não envia log ao syslog central**. O último registro em `/var/log/remote/` é do OPNsense, em 2026-12-04 00:36. Reconfigurar o syslog remoto no pfSense.
+- ~~pfSense sem syslog remoto~~ **Resolvido em 2026-12-12:** envia ao syslog central por UDP, formato RFC 5424. Ver [../servicos/syslog.md](../servicos/syslog.md).
 - SSH no pfSense (porta 22) deu timeout a partir da estação em 2026-12-12. Causa não investigada.
 - O pfSense tem o hardening de SSH de 2026-08-04. A GUI serve certificado próprio (serial `6D5294698A645064`, vence 2027-05-21), não um certificado da CA interna; os 2 certificados `pfsense` da CA foram revogados em 2026-12-12 por falta de uso. Os bloqueios na WAN (alias `blocklist_wireguard_scanner`), o usuário de API e a auditoria de 2026-08-21/23 foram feitos só no OPNsense. Conferir se o pfSense precisa de equivalentes.
 
