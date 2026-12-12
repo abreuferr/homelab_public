@@ -1,6 +1,6 @@
 # Plano: CA pós-quântica (PQC) para `particula.local`
 
-Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); Fase 4 começada: onda 1 (FreshRSS e phpIPAM) feita, onda 2 (AdGuard e Technitium) bloqueada e onda 3 (Proxmox) decidida, todos com RSA** (2026-12-12). Laboratório: LXC 906 `pqc-lab` (destruído). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
+Estado: **Fases 0 e 1 feitas; Fase 2 quase toda feita (faltam clientes com a raiz PQC; laboratório 906 destruído em 2026-12-12); Fase 3 feita na produção (2.7.3, hierarquia `pki_pqc_root`/`pki_pqc_int` criada); Fase 4 começada: onda 1 (FreshRSS e phpIPAM) feita, ondas 2 a 5 (AdGuard, Technitium, Proxmox, Vaultwarden, OpenBao) ficam com RSA** (2026-12-12). Laboratório: LXC 906 `pqc-lab` (destruído). Release notes do OpenBao 2.7 conferidas em 2026-12-12.
 
 ## Por quê
 
@@ -169,7 +169,7 @@ Onda 1 (FreshRSS e phpIPAM), feita em 2026-12-12:
    - Technitium: o certificado só serve o painel/API em 53443 (DoT/DoH/DoQ desligados; transferência de zona na porta 53 com TSIG, sem TLS). Nenhum cliente automático da 53443. O Technitium aceita ML-DSA (Fase 2), mas só um certificado: com ML-DSA, todo navegador sem ML-DSA perde o painel. Decisão do usuário: manter RSA. A confidencialidade já é pós-quântica (ML-KEM); o ganho do ML-DSA é só na autenticação. O painel 53443 deixa de existir na [migração para BIND9](migracao-technitium-bind9.md).
 3. Painel do Proxmox. **Decidida (2026-12-12): fica com RSA.** O `pveproxy` aceita ML-DSA (Fase 2), mas serve um certificado só; cliente sem ML-DSA não completa o handshake, nem com `curl -k`. A [recuperação de desastre](../dr/RECUPERACAO-DESASTRE.md) depende do painel 8006 num dispositivo qualquer, antes de DNS e DHCP voltarem. Clientes: navegador do usuário e API (token `root@pam!root`). A confidencialidade já é pós-quântica (ML-KEM). Reavaliar quando o `pveproxy` aceitar dois certificados ou quando os clientes em geral tiverem ML-DSA.
 4. Vaultwarden: **fica com certificado clássico** até o pacote usar um provedor com ML-DSA (`aws-lc-rs`); o binário atual nem sobe com chave ML-DSA (Fase 2). Mesmo teste de reavaliação da lacuna de ML-KEM. Volta antes do OpenBao na recuperação de desastre.
-5. O próprio OpenBao por último.
+5. O próprio OpenBao por último. **Decidida (2026-12-12): o listener fica com RSA.** Um certificado só por listener; as URLs de AIA e CRL de **todas** as CAs (clássica e PQC) apontam para `openbao.particula.local:8200`. Com ML-DSA, cliente sem ML-DSA perderia cadeias, CRLs, interface e API das duas CAs. Alternativa avaliada e não adotada: um segundo bloco `listener` com ML-DSA em outra porta (o OpenBao aceita vários listeners); ganho pequeno (só a interface no Chrome) contra uma porta nova na CA. O CLI `bao` (Go 1.27.4 no 105) já aceita ML-DSA. A renovação do leaf do listener (vence 2027-10-15) continua RSA.
 
 **Fase 5: consolidação e rollback**
 - Hierarquia clássica ativa até todos os clientes (incluindo Macs) validarem a cadeia PQC.
