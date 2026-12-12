@@ -33,7 +33,7 @@ Cadeia: `Particula CA` (raiz, self-signed, engine `pki_root`, 2026–2036) assin
 
 Endpoints públicos do OpenBao úteis sem autenticação: `GET /v1/pki_root/ca/pem`, `GET /v1/pki_int/ca/pem`, `GET /v1/<mount>/crl`.
 
-**CRL:** `auto_rebuild=true` habilitado em `pki_root/config/crl` e `pki_int/config/crl` (estava `false` com `expiry=72h`, CRL ficou vencida ~5 meses até ser corrigido em 2026-08-04). Rotação exige capability `update` no path, não `read`.
+**CRL:** `auto_rebuild=true` habilitado em `pki_root/config/crl` e `pki_int/config/crl` (estava `false` com `expiry=72h`, CRL ficou vencida ~5 meses até ser corrigido em 2026-08-04). Rotação: `bao read pki_<mount>/crl/rotate` (capability `read` basta; testado em 2026-12-12). **Com `auto_rebuild=true` e `auto_rebuild_grace_period=12h`, uma revogação só entra na CRL publicada na próxima reconstrução (até 12h).** Depois de revogar, rodar `crl/rotate` para publicar na hora.
 
 **URLs de AIA/CRL (corrigidas em 2026-10-15):** os certificados emitidos até então traziam `http://ca.particula.local:8200/...` (AIA e CRL). Estavam quebradas: `ca.particula.local` não resolve mais (VM apagada em 2026-09-09) e `http://` não funciona porque o listener só aceita TLS. Revogar certificado não tinha efeito prático. A CRL em si sempre esteve correta.
 
@@ -66,7 +66,7 @@ Endpoints públicos do OpenBao úteis sem autenticação: `GET /v1/pki_root/ca/p
 
 ## Revisão de segurança (2026-10-15) — pendências
 
-Policies no servidor (2026-10-15): `admin`, `default`, `root` (padrão do OpenBao), `pki-operator` (ver item 3) e as três abaixo. Nenhuma está atribuída a um método de autenticação: o único usuário `userpass` (`cferreira`) usa `admin`, e não há `auth/token/roles`. Elas só servem para tokens criados à mão com `bao token create -policy=<nome>`. Sobras de backups de policies em `~cferreira/` foram removidas em 2026-10-15.
+Policies no servidor (2026-10-15): `admin`, `default`, `root` (padrão do OpenBao), `pki-operator` (ver item 3) e as três abaixo. Nenhuma está atribuída a um método de autenticação: o único usuário `userpass` usa `pki-operator` desde 2026-12-12, e não há `auth/token/roles`. Elas só servem para tokens criados à mão com `bao token create -policy=<nome>`. Sobras de backups de policies no home do usuário administrativo foram removidas em 2026-10-15.
 
 | Policy | Permite | Uso |
 |---|---|---|
@@ -74,14 +74,17 @@ Policies no servidor (2026-10-15): `admin`, `default`, `root` (padrão do OpenBa
 | `pki-issue-https` | `create`/`update` em `pki_int/issue/particula-local` e `pki_int/sign/particula-local` | Emitir certificado (chave gerada no servidor) ou assinar CSR, limitado pela role |
 | `fix-pki-crl` | `read`/`update` em `pki_root/config/crl` e `pki_int/config/crl`; `read` em `pki_root/crl-rotate` e `pki_int/crl-rotate` | Corrigir a config da CRL e forçar rotação (usada no ajuste do `auto_rebuild` de 2026-08-04) |
 
-- `pki-issue-https` e `pki-operator` se sobrepõem na emissão em `particula-local`. A `pki-operator` é a mais completa (emite nas duas roles, revoga, lê config) e é a recomendada. `pki-issue-https` pode ser removida quando nada mais a usar. **Em uso** pelo procedimento de emissão do FreshRSS (ver [../servicos/freshrss.md](../servicos/freshrss.md), renovar até 2027-11-22).
+- `pki-issue-https` e `pki-operator` se sobrepõem na emissão em `particula-local`. A `pki-operator` é a mais completa (emite nas duas roles, revoga, lê config) e é a recomendada. `pki-issue-https` não tem mais uso: o procedimento do FreshRSS passou a emitir com `pki-operator` (ver [../servicos/freshrss.md](../servicos/freshrss.md)). Pode ser removida na próxima sessão com root sob demanda.
 - `fix-pki-crl` tem `update` em `config/crl`: quem a tiver pode desligar `auto_rebuild` ou encurtar o prazo e deixar a CRL vencer de novo. Criar token só quando precisar e com TTL curto.
 
 Revisão somente leitura, sem token. Itens abertos, por prioridade:
 
-1. **Média:** reemitir os demais leafs com as URLs novas, na renovação de cada um (ver acima). Inventário em 2026-10-15: 14 leafs ainda com URL antiga; o mais próximo vence em 2027-03-12 (`bitwarden`, `ca`). `ca.particula.local` (VM apagada) e, a confirmar, `bitwarden` são certificados de hosts que não existem mais; candidatos a revogação. **Não revogar `pfsense`:** o pfSense voltou a ser o gateway em 2026-12-03 (ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md)).
+1. **Média:** reemitir os demais leafs com as URLs novas, na renovação de cada um (ver acima). O mais próximo vence em 2027-03-13 (`quark`).
+   - **Inventário e revogação em 2026-12-12.** Comparado o serial que cada serviço entrega com os certificados emitidos. Em uso (não revogar): phpIPAM `47:2d`, AdGuard `06:36`, FreshRSS `10:30`, proton `72:ce`, neutron `01:64`, painel do `quark` `07:64`, OpenBao `18:a6`, Vaultwarden `50:e3` (porta 8000). O `opnsense` `76:52` fica para o caso de o OPNsense voltar.
+   - Revogados em 2026-12-12 (sem uso), com `crl/rotate` em seguida: `ca.particula.local` `5d:14` (leaf comum, não é a CA; VM apagada), `openbao` antigos `24:cb` e `68:be`, `phpipam` antigos `29:1a` e `7b:63`, `pfsense` `15:f6` e `1d:b6` (a GUI do pfSense serve certificado próprio, não da CA). A CRL de `pki_int` passou a listar 14 serials.
+   - Já estavam revogados desde 2026-10-15 (registro que faltava): os 2 `bitwarden` válidos e os 3 do Galera (`node1`..`node3`, cluster removido; ver [../servicos/mariadb-galera.md](../servicos/mariadb-galera.md)).
 2. ~~Audit device~~ **Resolvido em 2026-10-15** (ver seção abaixo).
-3. **Média:** policy `pki-operator` criada e testada em 2026-10-15 (emite em `pki_int/issue/particula-local` e `pki_int/issue/particula-server`, lê/lista/revoga certificados, lê config e `sys/audit`; nega escrita em config, policies e mounts). **Ainda não atribuída:** o `userpass` do usuário `cferreira` segue com a policy `admin` (`path "*"` com `sudo`), root-equivalente, com TTL de ~1h. Trocar para `pki-operator` no uso diário e deixar `admin` só para o root token do Vaultwarden.
+3. ~~Média: `pki-operator` sem uso~~ **Resolvido em 2026-12-12:** o usuário `userpass` administrativo usa só `pki-operator` (`auth/userpass/users/<usuário>/policies`). A policy ganhou `pki_int/crl/rotate` com `read`. Testado: lista certificados, lê roles, lê `sys/audit` e lista policies, rotaciona a CRL; nega (403) escrever policy, mudar as policies do próprio usuário, mudar `config/crl` e listar tokens. Tarefas de admin usam root sob demanda (ver "Root token e chaves de unseal").
 4. ~~Porta 8200 e TLS mínimo~~ **Resolvido em 2026-10-15** (ver seção "Roles de emissão e rede").
 5. ~~Baixa: hcl, NTP, unattended-upgrades, auditd~~ **Resolvido em 2026-12-12:**
    - `auditd` **não é viável** no LXC 105 e o item foi encerrado. O CT não tem privilégio (`unprivileged: 1`), e o subsistema de audit do kernel pertence só ao host. Testado: o `auditctl` respondeu `The audit system is disabled`, o `audit-rules.service` falhou e o `auditd.service` não subiu. O pacote foi removido com `purge`, sem sobras. Tornar o CT privilegiado pioraria o isolamento da CA e exigiria restart (o cofre sela). O `auditd` no host `quark` foi descartado porque a mudança afetaria o Proxmox inteiro. As ações no OpenBao já ficam registradas pelo audit device, que envia ao syslog central.
@@ -89,16 +92,22 @@ Revisão somente leitura, sem token. Itens abertos, por prioridade:
    - NTP: o host `quark` está com `NTP service: active` e relógio sincronizado. O LXC usa o relógio do host, então o `inactive` dentro do LXC é normal.
    - `unattended-upgrades` instalado, só com as origens padrão do Debian (trixie e trixie-security). `/etc/apt/apt.conf.d/51unattended-upgrades-openbao` põe o pacote `openbao` na blacklist e mantém `Automatic-Reboot "false"`: restart sela o cofre, então o OpenBao só é atualizado à mão, com unseal planejado. `/etc/apt/apt.conf.d/20auto-upgrades` liga a rotina diária. Testado com `unattended-upgrade --dry-run -d`.
 6. **Baixa:** nenhuma CA tem name constraints para `particula.local`; backup off-site inexistente; unseal e emissão a partir do restore não testados.
-7. **Sem evidência (precisa de token):** parâmetros reais das roles (`max_ttl`, `key_usage`), policies, mounts e TTL do token atual.
-
-**Estado em 2026-12-12 (checagem só de leitura):** cofre selado e sem `~/.vault-token` no LXC 105. Não foi possível confirmar se o token root-equivalente (vencimento 2026-11-23, ver abaixo) foi rotacionado. Os itens 1, 3 e 7 dependem de unseal e de token.
+7. **Sem evidência:** parâmetros reais das roles (`max_ttl`, `key_usage`) e mounts. Policies e tokens conferidos em 2026-12-12.
 
 ## Root token e chaves de unseal
 
-- Token root-equivalente com **TTL de 90 dias** (não "nunca expira" como era antes) — padrão de rotação: criar novo com TTL → validar → revogar o antigo → só então sobrescrever `~/.vault-token`. **Cuidado:** o mount `token/` tem `max_lease_ttl` que corta silenciosamente qualquer `-ttl` maior pedido na criação sem erro visível — checar `bao read sys/auth/token/tune` antes de assumir que o TTL pedido foi o TTL real concedido.
-- Token atual expira **2026-11-23**. Lembrete de rotação agendado ~9 dias antes.
-- Chaves de unseal reais e o histórico de root tokens ficam salvos no Vaultwarden do usuário — nunca em arquivo de memória ou neste repositório.
-- Achado corrigido: `~/.vault-token` continha o root token antigo em texto puro há meses, `ttl=0` (nunca expira) — rotacionado.
+**Modelo desde 2026-12-12: root sob demanda.** Não existe token admin ou root guardado. O token root-equivalente de 90 dias venceu em 2026-11-23 e não foi recriado.
+
+- Uso diário: login `userpass` com a policy `pki-operator` (emitir, listar, revogar, rotacionar CRL).
+- Tarefa de admin (policy, mount, config, auth): gerar root com as chaves Shamir, usar e revogar na mesma sessão. No LXC 105:
+  1. `bao operator generate-root -init` → anotar Nonce e OTP (o OTP só aparece aqui; se perder, `-cancel` e recomeçar).
+  2. `bao operator generate-root -nonce=<nonce>` duas vezes, uma chave Shamir por vez → a segunda mostra o `Encoded Token`.
+  3. `bao operator generate-root -decode=<encoded token> -otp=<otp>` → token root (sem vencimento).
+  4. Usar com `BAO_TOKEN=<token>` e no fim `bao token revoke -self`. Se não der, revogar pelo accessor (`bao list auth/token/accessors`, `bao token revoke -accessor <acc>`).
+- Testado em 2026-12-12: gerou token com policy `root` e foi revogado pelo accessor. Nunca colar o Encoded Token junto com o OTP em lugar nenhum: os dois juntos dão o token root.
+- Selar no fim de uma sessão: `sudo systemctl restart openbao` (não precisa de token; a `pki-operator` não pode usar `sys/seal`).
+- Chaves de unseal reais ficam no Vaultwarden do usuário — nunca em arquivo de memória ou neste repositório.
+- Histórico: antes havia token root-equivalente de 90 dias em `~/.vault-token`. **Cuidado se voltar a esse modelo:** o mount `token/` tem `max_lease_ttl` que corta silenciosamente qualquer `-ttl` maior — checar `bao read sys/auth/token/tune`. Achado antigo: `~/.vault-token` já teve root token em texto puro com `ttl=0`.
 
 ## Backup e configuração do host (verificado em 2026-10-15)
 
