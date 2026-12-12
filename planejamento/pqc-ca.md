@@ -112,7 +112,8 @@ Resultados:
 | OCSP | Não testado (limitação conhecida do OpenBao com ML-DSA; o homelab não usa OCSP) |
 | **AdGuard Home v1.0.2** (binário oficial, sha256 idêntico ao da produção) | **Não suporta.** A API `/control/tls/validate` recusa a chave: `tls: found unknown private key type *mldsa.PrivateKey in PKCS#8 wrapping`. O `configure` aceita com aviso, mas a porta HTTPS não sobe. Com RSA (controle) sobe. Aceita um certificado só |
 | **Technitium 15.6.2 / .NET 10.0.16** (script oficial, mesmas versões da produção) | **OK.** Painel em 53443 serve o leaf ML-DSA-65 a partir de PFX (`openssl pkcs12 -export`, padrão do OpenSSL 3.5). TLS 1.3, `X25519MLKEM768`, `mldsa65`. Cliente sem ML-DSA falha. Aceita um certificado só |
-| **pveproxy** (emulação: Perl 5.40 + Net::SSLeay 1.94 + AnyEvent 7.170, as mesmas chamadas de `PVE::Certificate` e `PVE::APIServer::AnyEvent` do PVE 9.3.1) | **OK no TLS.** `check_private_key` passa e o servidor `AnyEvent::TLS` serve ML-DSA-65 (TLS 1.3, `X25519MLKEM768`). Porém `get_certificate_info` dá `public-key-type` vazio (`EVP_PKEY_id = -1`: ML-DSA só existe no provider do OpenSSL 3.5, sem NID legado). A tela de certificados do Proxmox deve mostrar o tipo em branco. Aceita um certificado só (`pveproxy-ssl.pem`). **Confirmar no quark real** |
+| **pveproxy** (emulação: Perl 5.40 + Net::SSLeay 1.94 + AnyEvent 7.170, as mesmas chamadas de `PVE::Certificate` e `PVE::APIServer::AnyEvent` do PVE 9.3.1) | **OK no TLS.** `check_private_key` passa e o servidor `AnyEvent::TLS` serve ML-DSA-65 (TLS 1.3, `X25519MLKEM768`). Porém `get_certificate_info` dá `public-key-type` vazio (`EVP_PKEY_id = -1`: ML-DSA só existe no provider do OpenSSL 3.5, sem NID legado). A tela de certificados do Proxmox deve mostrar o tipo em branco. Aceita um certificado só (`pveproxy-ssl.pem`) |
+| **pveproxy real** (quark, PVE 9.3.1, 2026-12-12, poucos minutos) | **OK.** `pvenode cert set` (mesmo caminho da tela) aceita o leaf ML-DSA-65 da CA de laboratório. Servido com TLS 1.3, `X25519MLKEM768`, `mldsa65`; handshake ~17 KB; painel 200, API sem auth 401. Cliente clássico e TLS 1.2 falham. `pvenode cert info` mostra `public-key-type` vazio, bits 15616. Rollback com `pvenode cert set` do backup: arquivos idênticos (sha256), serial `0764…FAC8` de volta, `Verify return code: 0`. O `--restart` recarrega os workers sem trocar o PID principal: o certificado novo só aparece alguns segundos depois |
 
 Achados para as Fases 3 e 4:
 - Configurar `config/urls` **antes** de gerar raiz e intermediária. No laboratório foi depois, e os certificados de CA saíram sem AIA.
@@ -122,7 +123,6 @@ Achados para as Fases 3 e 4:
 - Só nginx e Apache servem dois certificados (RSA+ML-DSA). OpenBao, Technitium, pveproxy, AdGuard e Vaultwarden aceitam um só: trocar para ML-DSA neles quebra todo cliente sem ML-DSA.
 
 Pendências da Fase 2:
-- `pveproxy`: confirmar no quark real (troca do `pveproxy-ssl.pem` com rollback). A emulação passou.
 - Vaultwarden: o `ring` não tem ML-DSA, então o Rocket provavelmente não serve certificado ML-DSA. Confirmar; se for o caso, fica com certificado clássico (o Rocket aceita um certificado só).
 - Clientes com a raiz PQC na trust store: Chrome, apps Bitwarden, Macs/Safari.
 
