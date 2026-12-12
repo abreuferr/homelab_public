@@ -37,7 +37,6 @@ VM 101 (`ca`) e VM 113 (`bitwarden`) já foram apagadas — não existem mais no
 | 117 | neutron (DNS secundário) | 203.0.113.11 | neutron.particula.local |
 | 118 | syslog | 203.0.113.16 | syslog.particula.local |
 | 119 | phpipam | 203.0.113.23 | phpipam.particula.local |
-| 906 | pqc-lab (**temporário**, laboratório da Fase 2 do [plano PQC](../planejamento/pqc-ca.md); destruir ao fim) | 203.0.113.40 | — (sem registro) |
 
 IPs revalidados em 2026-09-22. Todos os 12 LXCs batem 1:1 com um registro DNS — nenhum host órfão. `vaultwarden` (Alpine) é o único que não aceita SSH direto na porta 22; acesso só via `pct exec`/`pct enter`.
 
