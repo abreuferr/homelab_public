@@ -124,7 +124,7 @@ Achados para as Fases 3 e 4:
 - Só nginx e Apache servem dois certificados (RSA+ML-DSA). OpenBao, Technitium, pveproxy, AdGuard e Vaultwarden aceitam um só: trocar para ML-DSA neles quebra todo cliente sem ML-DSA.
 
 Pendências da Fase 2:
-- Clientes com a raiz PQC na trust store: ~~Chrome~~ (neutrino, 2026-12-12: valida a cadeia ML-DSA completa), ~~apps Bitwarden~~ (parcial, ver abaixo), Macs/Safari. (O app Bitwarden desktop não é usado.)
+- ~~Pendências~~ Fechadas em 2026-12-12. Clientes com a raiz PQC na trust store: ~~Chrome~~ (neutrino, 2026-12-12: valida a cadeia ML-DSA completa), ~~apps Bitwarden~~ (parcial, ver abaixo), (O app Bitwarden desktop, Macs e iPhones não são usados: fora do escopo.) Trust store do sistema do neutrino: feito em 2026-12-12 (as duas raízes em `/etc/pki/trust/anchors/`; `curl` valida sem `--cacert`).
 
 Teste dos apps Bitwarden (2026-12-12): proxy **temporário** nginx em `phpipam:8443`, servindo **só** o leaf ML-DSA-65 do phpIPAM (TLS 1.3), com `proxy_pass` para `vaultwarden:8000` (verificação do upstream ligada). Log sem URL, porque o hub de notificações leva `access_token` na query. Proxy e logs removidos no mesmo dia (logs com `shred -u`); 8443 fechada.
 
