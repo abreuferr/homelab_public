@@ -1,6 +1,11 @@
 # Plano: migrar o storage do OpenBao de `file` para `raft`
 
-Estado: **planejado, não executado** (escrito em 2026-12-12).
+Estado: **executado em 2026-12-12**, passos 1 a 10 e 12. Passo 11 (snapshot) não feito. Passo 13 (limpeza) pendente. Resultado em [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md), item 8.
+
+Desvios do plano na execução:
+- Passo 1: o backup avulso foi para `/mnt/backup/manual-openbao-raft-2026-12-12/`. Uma pasta `proxmox-*` contaria na retenção de 2 dias do `proxmox-backup.sh` e tiraria um backup diário da fila.
+- Passo 2: contagem tirada do inventário do mesmo dia (25 em `pki_int`), para não fazer um unseal extra.
+- Passo 10: `raft list-peers` e `pki_root/certs` dão 403 com a `pki-operator`. O nó foi conferido pelo journal e a raiz pelo endpoint público `pki_root/ca/pem`.
 
 ## Por quê
 
