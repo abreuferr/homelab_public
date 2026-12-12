@@ -34,7 +34,7 @@ Do homelab (ver [../seguranca/pki-ca-openbao.md](../seguranca/pki-ca-openbao.md)
 - Kerberos, LDAP, RADIUS e LDAP secrets saem do binário. Sem efeito (só `userpass` e `token`).
 - `plugin_auto_register` passa a `true` por padrão. Sem efeito: o `openbao.hcl` não tem bloco `plugin` nem `plugin_directory` (conferido em 2026-12-12).
 - PKI recusa FQDN com ponto final. Sem efeito: no repositório, nome com ponto final só aparece em arquivo de zona DNS, nunca em emissão (conferido em 2026-12-12).
-- 2.7.1: o config padrão do pacote Linux passa a usar `pebbledb`. `/etc/openbao/openbao.hcl` é conffile do pacote e foi alterado localmente, então o dpkg vai perguntar no upgrade. **Manter a versão local** (`apt-get install -o Dpkg::Options::=--force-confold openbao`). Senão o OpenBao sobe num storage vazio.
+- 2.7.1: o config padrão do pacote Linux passa a usar `pebbledb`. `/etc/openbao/openbao.hcl` é conffile do pacote e foi alterado localmente, então o dpkg vai perguntar no upgrade. **Manter a versão local**. O OpenBao não vem de repositório apt (só `.deb` avulso do GitHub; o LXC tem só as fontes do Debian), então o upgrade é baixar o `.deb`, conferir o checksum e rodar `dpkg -i --force-confold openbao_2.7.3_linux_amd64.deb`. Senão o OpenBao sobe num storage vazio.
 - 2.7.3: alias de entity/group passa a ser case-sensitive por padrão, só em mounts de auth **novos**. Sem efeito nos atuais.
 - `file` em `bao operator migrate` será removido na 2.8.
 
