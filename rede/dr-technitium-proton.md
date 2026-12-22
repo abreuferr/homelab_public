@@ -70,7 +70,7 @@ Coletado via API do Technitium em 2026-09-10. Ver também [dns-particula-local.m
   | phpipam.particula.local | 203.0.113.23 (TTL 15m) | |
   | immich.particula.local | 203.0.113.25 | |
   | node1/2/3.particula.local | 203.0.113.31/.32/.33 | |
-  | taquion.particula.local | 203.0.113.171 | |
+  | neutrino.particula.local | 203.0.113.171 | |
   | moto-g86-5G.particula.local | 203.0.113.206 (TTL 15m) | via DHCP scope `homelab` |
 
   Lista completa e crua (todos os campos, incluindo TTLs exatos e comentários) está nos JSONs de backup citados acima — usar para restauração fiel em vez de recriar manualmente a partir desta tabela.
