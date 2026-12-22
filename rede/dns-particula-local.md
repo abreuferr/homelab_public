@@ -53,7 +53,7 @@ O serviço de DHCP da LAN está a cargo de `proton.particula.local` (não do OPN
 | phpipam.particula.local | .23 |
 | immich.particula.local | .25 |
 | opnsense.particula.local / pfsense.particula.local | .1 (dois nomes pro mesmo IP) |
-| taquion.particula.local | .171 |
+| neutrino.particula.local | .171 |
 
 Além destes, existem alguns hosts registrados via DHCP dinâmico (estação de trabalho, celular) que não são serviços de infraestrutura e não estão listados aqui.
 

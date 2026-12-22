@@ -315,7 +315,7 @@ $TTL 3600
 node1       IN A    203.0.113.31
 node2       IN A    203.0.113.32
 node3       IN A    203.0.113.33
-taquion     IN A    203.0.113.171
+neutrino    IN A    203.0.113.171
 wifi        IN A    203.0.113.2
 opnsense    IN A    203.0.113.1
 pfsense     IN A    203.0.113.1
@@ -342,7 +342,7 @@ Zona reversa `db.1.168.192` — mesmo SOA/NS, um PTR por A record acima:
 31  IN PTR node1.particula.local.
 32  IN PTR node2.particula.local.
 33  IN PTR node3.particula.local.
-171 IN PTR taquion.particula.local.
+171 IN PTR neutrino.particula.local.
 2   IN PTR wifi.particula.local.
 1   IN PTR opnsense.particula.local.
 ```
