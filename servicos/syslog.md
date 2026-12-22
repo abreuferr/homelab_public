@@ -6,7 +6,7 @@ Host de syslog central do homelab. Migrado de VM (108, apagada de vez — `qm de
 
 ## Configuração
 
-rsyslog 8.2504.0-1, recebe UDP+TCP :514 (ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md)). Fontes: o gateway (`pfsense.particula.local`, UDP, desde 2026-12-12), o `openbao` (TCP) e, desde 2026-12-22, os dois servidores DNS (TCP). A pasta `OPNsense.particula.local` é do período em que o OPNsense era o gateway. O rsyslog grava em `/var/log/remote/<host>/messages.log`, retenção 14 dias via `/etc/logrotate.d/remote-syslog` (antes não rotacionava e acumulou 930MB). Permissão de `10-remote.conf` corrigida para `root:root 0644` (estava com dono/grupo incorretos).
+rsyslog 8.2504.0-1, recebe UDP+TCP :514 (ver [../rede/firewall-gateway.md](../rede/firewall-gateway.md)). Fontes: o gateway (`pfsense.particula.local`, UDP, desde 2026-12-12), o `openbao` (TCP) e, desde 2026-12-22, os dois servidores DNS (TCP). A pasta `OPNsense.particula.local` é do período em que o OPNsense era o gateway. O rsyslog grava em `/var/log/remote/<host>/messages.log`, retenção 30 dias desde 2026-12-22 (ver abaixo) via `/etc/logrotate.d/remote-syslog` (antes não rotacionava e acumulou 930MB). Permissão de `10-remote.conf` corrigida para `root:root 0644` (estava com dono/grupo incorretos).
 
 Hardening SSH aplicado desde a criação — CT nasceu sem usuário administrativo/sem `sudo` (template mínimo), configurado do zero no mesmo padrão do resto do homelab.
 
@@ -32,3 +32,11 @@ Dois problemas encontrados numa checagem de rotina, ambos corrigidos no mesmo di
 - **pfSense como fonte:** configurado pela GUI (Status → System Logs → Settings): formato **syslog (RFC 5424)** para o hostname vir certo, Remote Logging ligado, origem LAN, IPv4, servidor `203.0.113.16:514` (UDP; o pfSense não envia por TCP), conteúdo *Everything*. Grava em `/var/log/remote/pfsense.particula.local/messages.log`. Chegam `filterlog`, `nginx`, `syslogd` e `sshguard`.
 - ~~Sem alerta de queda do TCP~~ **Resolvido em 2026-12-12:** `/usr/local/sbin/syslog-tcp-monitor.sh` no `quark` (root:root 750, cron do root a cada 5 min) abre uma conexão TCP com `203.0.113.16:514`. Depois de 2 falhas seguidas (10 min), manda alerta `high` pelo `ntfy-alert.sh`; quando a porta volta, manda "normalizado". Estado em `/var/local/syslog-tcp-monitor/` (`falhas` = contador, `alerta` = alerta ativo). Cobre também o CT 118 parado. Não cobre UDP 514 nem fonte que parou de enviar. Testado de ponta a ponta em 2026-12-12: alerta e "normalizado" chegaram no celular.
   - Teste manual sem afetar o estado real: `sudo env SYSLOG_PORT=5999 STATE_DIR=$(mktemp -d) /usr/local/sbin/syslog-tcp-monitor.sh` (rodar 2 vezes para alertar; depois sem `SYSLOG_PORT` e com o mesmo `STATE_DIR` para normalizar).
+
+## Todos os hosts enviam log (2026-12-22)
+
+- Disco do servidor de log aumentado. Rotação diária, 30 arquivos, comprimidos.
+- Todos os containers e o hypervisor enviam por TCP, com fila em disco: log do sistema, arquivos de log das aplicações e um sinal de vida a cada 10 min (`immark`).
+- Consultas DNS não são enviadas.
+- No container Alpine, `rsyslog` substituiu o syslog do BusyBox.
+- Um monitor no hypervisor alerta quando um host fica 30 min sem enviar log.
