@@ -40,3 +40,8 @@ Dois problemas encontrados numa checagem de rotina, ambos corrigidos no mesmo di
 - Consultas DNS não são enviadas.
 - No container Alpine, `rsyslog` substituiu o syslog do BusyBox.
 - Um monitor no hypervisor alerta quando um host fica 30 min sem enviar log.
+
+## AP de Wi-Fi como fonte (2026-12-22)
+
+- Configurado na tela "Log Settings" do AP: Save Remotely, nível `Information`, servidor o IP do servidor de log, porta 514, facility `User`.
+- Fica fora do monitor de silêncio: o AP não envia sinal de vida e pode passar muito tempo sem eventos.

@@ -4,7 +4,6 @@ Objetivo (definido em 2026-12-22): um servidor guarda o log de todos os hosts e 
 
 ## Pendente
 
-- O AP de Wi-Fi: falta ver se ele envia syslog remoto.
 - A estação de trabalho já enviava log; o conteúdo não foi revisado. Fica fora do monitor de silêncio, porque pode ficar desligada.
 - Testar reboot dos hosts.
 
