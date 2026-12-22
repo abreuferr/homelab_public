@@ -24,6 +24,14 @@ Testado antes via clone completo dos LXCs (a partir de snapshot, com IP de teste
 
 O serviço de DHCP da LAN está a cargo de `proton.particula.local` (não do OPNsense) — usa o módulo DHCP nativo do Technitium DNS Server. `neutron` é só o secundário de DNS, não assume DHCP se `proton` cair.
 
+## Log no syslog central e monitor (2026-12-22)
+
+- Os dois servidores DNS têm `rsyslog`. Ele lê os arquivos de log do Technitium e envia por TCP ao syslog central, com fila em disco.
+- O objetivo é a situação dos servidores, não as requisições. As linhas de consulta são descartadas antes do envio.
+- Mensagens de erro de resolução citam o domínio que falhou. Elas são enviadas.
+- Um monitor no hypervisor faz uma consulta DNS em cada servidor a cada 5 minutos. Depois de 2 falhas seguidas, manda alerta; quando volta, manda "normalizado".
+- O monitor não cobre falha do forwarder nem DHCP.
+
 ## Registros conhecidos
 
 **Lista completa revalidada em 2026-09-22** (via API do Technitium em proton, todos os A records da zona `particula.local`, IPs sanitizados no range `203.0.113.0/24`):
