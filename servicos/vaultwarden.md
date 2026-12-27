@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-`vaultwarden.particula.local` (203.0.113.19, LXC 110 em quark, **Alpine Linux 3.24.1**) é o cofre de produção desde 2026-08-23, substituindo o `bitwarden.particula.local` (VM KVM antiga, VMID 113), apagada (`qm destroy --purge`) em 2026-09-09.
+`vaultwarden.particula.local` (203.0.113.19, LXC 110 em quark, **Alpine Linux 3.25.1**) é o cofre de produção desde 2026-08-23, substituindo o `bitwarden.particula.local` (VM KVM antiga, VMID 113), apagada (`qm destroy --purge`) em 2026-09-09.
 
 **Motivo da migração:** Bitwarden oficial é pesado para escala de homelab pessoal (11 containers Docker, incluindo mssql). Vaultwarden é a alternativa leve (Rust, binário único) compatível com o mesmo protocolo/clientes.
 
@@ -16,6 +16,14 @@
 - Migração de dados: exportação JSON do Bitwarden antigo, importada pelo navegador no Vaultwarden novo. Extensão do Chrome precisa apontar para a URL **com a porta** (`:8000`), senão dá "Failed to fetch".
 
 **PQC (2026-12-12):** o Vaultwarden fica com RSA (não sobe com chave ML-DSA; ver [plano PQC](../planejamento/pqc-ca.md)). Teste por proxy só-ML-DSA: a extensão do Chrome aceita; o app Android 17 recusa (`no suitable signature algorithm`). Mesmo que o Vaultwarden passe a aceitar ML-DSA, o app Android exige o RSA enquanto a pilha TLS dele não anunciar ML-DSA.
+
+### Upgrade Alpine 3.24 → 3.25 (2026-12-27)
+
+- Repositório é `latest-stable`: `apk upgrade` pode trocar a versão do Alpine, não só aplicar correções. Conferir antes com `apk upgrade -s`.
+- Procedimento usado: parar o serviço, `vzdump` do CT 110, `pct snapshot 110 pre_alpine_3_25`, `apk upgrade --available`, reiniciar o CT.
+- **Falha após o upgrade:** o Vaultwarden não subiu (`Permission denied` em `/etc/ssl/private/vaultwarden-selfsigned.key`). O upgrade mudou `/etc/ssl/private` de `755` para `750 root:root`. Correção: `chgrp vaultwarden /etc/ssl/private`. Conferir isso após cada upgrade.
+- `rc-service vaultwarden restart` responder `ok` não prova que subiu; testar `https://vaultwarden.particula.local:8000/alive`.
+- `vzdump --dumpdir` em CT sem privilégio exige pasta de destino `755`; com `700` falha.
 
 ## Bitwarden (host antigo, histórico)
 
