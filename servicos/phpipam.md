@@ -22,6 +22,19 @@ Funcional desde 2026-08-25. `www-data` (PHP-FPM) precisou da capability `cap_net
 
 Registro DNS `phpipam.particula.local → 203.0.113.23` e PTR reverso criados via API do Technitium, ver [../rede/dns-particula-local.md](../rede/dns-particula-local.md).
 
+## Atualização para 1.9.5 (2026-12-29)
+
+De 1.8.2 para **1.9.5** (tag `v1.9.5`), schema de 46 para 48. A 1.9 mudou a estrutura do projeto:
+
+- **nginx:** o `root` agora é `/var/www/phpipam/public`. `config.php`, `vendor/` e `functions/` ficam fora da área web.
+- **Dependências:** Composer no lugar dos submódulos git. O `composer.phar` vem no repositório; rodar como `www-data`, não como root.
+
+Próxima atualização: `git fetch --tags`, `git checkout v<versão>` e `php composer.phar install --no-dev --no-scripts`, tudo como `www-data`; depois migrar o banco. O git acusa centenas de arquivos modificados só por permissão: usar `-c core.fileMode=false`.
+
+**Gotcha na migração do banco:** o `UPDATE.md` manda passar só a versão (ex. `1.8.2`) para `functions/upgrade_queries.php`. A comparação é de texto, então isso repete migrações já aplicadas. Passar `<versão>.<dbversion>` do banco, sem o último dígito da versão de correção (ex. `1.8.46`), e ler o SQL gerado antes de aplicar. A tela web de upgrade (login de admin) não tem esse problema.
+
+Rollback: snapshot `pre_phpipam_195` do LXC 119, ou dump e configs em `/root/bkp-phpipam-1.8.2/` dentro do container (root-only).
+
 ## Alerta de instalador
 
 O phpIPAM mostra um aviso na tela enquanto o instalador web não é desativado. Fix: em `/var/www/phpipam/config.php`, `$disable_installer = true;` (backup salvo como `config.php.bak-<data>` antes da mudança).
